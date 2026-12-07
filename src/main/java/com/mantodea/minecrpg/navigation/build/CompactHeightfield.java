@@ -18,6 +18,7 @@ public final class CompactHeightfield {
     private final int walkableHeight;
     private final int walkableRadius;
     private final int walkableClimb;
+    private final int walkableDrop;
     private final ArrayList<CompactCell> cells;
     private final ArrayList<CompactSpan> spans;
     private int[] distances;
@@ -32,7 +33,8 @@ public final class CompactHeightfield {
         float cellHeight,
         int walkableHeight,
         int walkableRadius,
-        int walkableClimb
+        int walkableClimb,
+        int walkableDrop
     ) {
         if (width <= 0 || depth <= 0)
             throw new IllegalArgumentException("Compact heightfield dimensions must be positive");
@@ -52,6 +54,7 @@ public final class CompactHeightfield {
         this.walkableHeight = walkableHeight;
         this.walkableRadius = walkableRadius;
         this.walkableClimb = walkableClimb;
+        this.walkableDrop = walkableDrop;
         this.cells = new ArrayList<>(width * depth);
         this.spans = new ArrayList<>();
     }
@@ -90,6 +93,13 @@ public final class CompactHeightfield {
 
     public int walkableClimb() {
         return walkableClimb;
+    }
+
+    /**
+     * 允许的最大下降高度（体素单位），整改 N-04。
+     */
+    public int walkableDrop() {
+        return walkableDrop;
     }
 
     public int spanCount() {

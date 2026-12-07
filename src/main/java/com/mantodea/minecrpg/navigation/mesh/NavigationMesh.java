@@ -11,6 +11,8 @@ import java.util.ArrayList;
 public final class NavigationMesh {
     private final ArrayList<NavigationTile> tiles;
 
+    private boolean frozen;
+
     public NavigationMesh() {
         tiles = new ArrayList<>();
     }
@@ -35,9 +37,46 @@ public final class NavigationMesh {
         if (tile == null)
             throw new IllegalArgumentException("Navigation tile cannot be null");
 
+        ensureMutable();
+
         tile.repackLinks(tiles.size());
 
         tiles.add(tile);
+    }
+
+    /**
+     * 冻结网格（发布态）。冻结后所有结构修改都会抛出异常，集合访问返回独立副本。
+     *
+     * 整改 N-05：构建态允许修改，发布态必须只读且与构建对象隔离。
+     */
+    public void freeze() {
+        for (var tile : tiles)
+            tile.freeze();
+
+        frozen = true;
+    }
+
+    public boolean frozen() {
+        return frozen;
+    }
+
+    /**
+     * 生成一份独立的冻结副本，用于发布快照的数据隔离。
+     */
+    public NavigationMesh frozenCopy() {
+        var copy = new NavigationMesh();
+
+        for (var tile : tiles)
+            copy.tiles.add(tile.frozenCopy());
+
+        copy.frozen = true;
+
+        return copy;
+    }
+
+    private void ensureMutable() {
+        if (frozen)
+            throw new IllegalStateException("Navigation mesh is frozen and cannot be modified");
     }
 
     /**
@@ -50,10 +89,15 @@ public final class NavigationMesh {
         if (tile == null)
             throw new IllegalArgumentException("Navigation tile cannot be null");
 
+        ensureMutable();
+
         for (var index = 0; index < tiles.size(); index++) {
             var existing = tiles.get(index);
 
             if (existing.tileX() == tile.tileX() && existing.tileZ() == tile.tileZ()) {
+                // 强制换 Salt：旧引用必须失效（整改 N-02）。
+                tile.setSalt((existing.salt() + 1) % (NavigationPolygonRef.MAX_SALT + 1));
+
                 tile.repackLinks(index);
 
                 tiles.set(index, tile);
@@ -70,11 +114,16 @@ public final class NavigationMesh {
      * 移除 Tile 并重排剩余 Tile 的索引。
      */
     public NavigationTile removeTile(int tileX, int tileZ) {
+        ensureMutable();
         for (var index = 0; index < tiles.size(); index++) {
             var tile = tiles.get(index);
 
             if (tile.tileX() == tileX && tile.tileZ() == tileZ) {
                 tiles.remove(index);
+
+                // 索引发生位移的 Tile 必须换 Salt，否则旧引用会解析到搬过来的另一块 Tile（整改 N-02）。
+                for (var shifted = index; shifted < tiles.size(); shifted++)
+                    tiles.get(shifted).bumpSalt();
 
                 reindexTiles();
                 rebuildCrossTileLinks();
@@ -90,6 +139,8 @@ public final class NavigationMesh {
      * 重排所有 Tile 的引用索引（Tile 顺序变化后必须调用）。
      */
     public void reindexTiles() {
+        ensureMutable();
+
         for (var index = 0; index < tiles.size(); index++)
             tiles.get(index).repackLinks(index);
     }
@@ -101,6 +152,8 @@ public final class NavigationMesh {
      * 这些边不一定共享顶点，按一维区间重叠配对，再把双向链接写回多边形。
      */
     public void rebuildCrossTileLinks() {
+        ensureMutable();
+
         clearCrossTileLinks();
 
         for (var leftIndex = 0; leftIndex < tiles.size(); leftIndex++)
@@ -113,17 +166,14 @@ public final class NavigationMesh {
     }
 
     private void clearCrossTileLinks() {
-        for (var tileIndex = 0; tileIndex < tiles.size(); tileIndex++) {
-            var tile = tiles.get(tileIndex);
-
+        for (var tile : tiles)
             for (var polygon : tile.polygons()) {
-                var links = polygon.links();
+                var links = polygon.mutableLinks();
 
                 for (var index = links.size() - 1; index >= 0; index--)
-                    if (NavigationPolygonRef.tileIndex(links.get(index).targetPolygonRef()) != tileIndex)
+                    if (links.get(index).external())
                         links.remove(index);
             }
-        }
     }
 
     private void linkSeam(int leftIndex, NavigationTile left, int rightIndex, NavigationTile right) {
@@ -154,44 +204,33 @@ public final class NavigationMesh {
         if (leftEdges.isEmpty() || rightEdges.isEmpty())
             return;
 
+        // 整改 N-07：一条边界边可以与多个相邻多边形建立有效邻接（一对多接缝），
+        // 这里遍历全部候选，按区间重叠与高度差筛选，双向写回；addLink 负责去重。
         for (var leftEdge : leftEdges) {
-            SeamEdge best = null;
-            var bestOverlap = SEAM_EPSILON;
+            var leftPolygon = left.polygons().get(leftEdge.polygonIndex);
 
             for (var rightEdge : rightEdges) {
                 if (Math.abs(leftEdge.height - rightEdge.height) > SEAM_HEIGHT_TOLERANCE)
                     continue;
 
-                var overlap = Math.min(leftEdge.maximum, rightEdge.maximum) - Math.max(leftEdge.minimum, rightEdge.minimum);
+                var overlap = Math.min(leftEdge.maximum, rightEdge.maximum)
+                    - Math.max(leftEdge.minimum, rightEdge.minimum);
 
-                if (overlap > bestOverlap) {
-                    bestOverlap = overlap;
-                    best = rightEdge;
-                }
+                if (overlap <= SEAM_MIN_OVERLAP)
+                    continue;
+
+                var rightPolygon = right.polygons().get(rightEdge.polygonIndex);
+
+                leftPolygon.addLink(NavigationLink.external(
+                    NavigationPolygonRef.pack(rightIndex, rightEdge.polygonIndex, right.salt()),
+                    leftEdge.edgeIndex
+                ));
+
+                rightPolygon.addLink(NavigationLink.external(
+                    NavigationPolygonRef.pack(leftIndex, leftEdge.polygonIndex, left.salt()),
+                    rightEdge.edgeIndex
+                ));
             }
-
-            if (best == null)
-                continue;
-
-            var leftPolygon = left.polygons().get(leftEdge.polygonIndex);
-
-            if (leftPolygon.link(leftEdge.edgeIndex) != null)
-                continue;
-
-            var rightPolygon = right.polygons().get(best.polygonIndex);
-
-            if (rightPolygon.link(best.edgeIndex) != null)
-                continue;
-
-            leftPolygon.addLink(new NavigationLink(
-                NavigationPolygonRef.pack(rightIndex, best.polygonIndex, right.salt()),
-                leftEdge.edgeIndex
-            ));
-
-            rightPolygon.addLink(new NavigationLink(
-                NavigationPolygonRef.pack(leftIndex, leftEdge.polygonIndex, left.salt()),
-                best.edgeIndex
-            ));
         }
     }
 
@@ -234,10 +273,13 @@ public final class NavigationMesh {
 
     private static final float SEAM_HEIGHT_TOLERANCE = 2.0f;
 
+    /** 接缝最小有效重叠宽度，排除只在容差内接触的情况。 */
+    private static final float SEAM_MIN_OVERLAP = 0.01f;
+
     private record SeamEdge(int polygonIndex, int edgeIndex, float minimum, float maximum, float height) {}
 
     public ArrayList<NavigationTile> tiles() {
-        return tiles;
+        return frozen ? new ArrayList<>(tiles) : tiles;
     }
 
     public NavigationTile tile(int index) {

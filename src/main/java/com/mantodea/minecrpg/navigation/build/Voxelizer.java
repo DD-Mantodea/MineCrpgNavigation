@@ -19,6 +19,9 @@ public final class Voxelizer {
 
     private static final float NORMAL_EPSILON = 1.0E-4f;
 
+    /** 单元格内三角形投影面积下限（平方世界单位）。 */
+    private static final float AREA_EPSILON = 1.0E-6f;
+
     /**
      * 把几何快照体素化为高度场（网格范围取快照包围盒）。
      *
@@ -181,6 +184,22 @@ public final class Voxelizer {
                 swap = source;
                 source = target;
                 target = swap;
+
+                // 非垂直三角形只在单元格边线上“擦到”时不生成 Span：
+                // 这种零面积接触会让相邻格的墙体 Span 被顶面薄片升级为可行走（实测导致悬崖过滤失效）。
+                if (!vertical) {
+                    var doubleArea = 0.0f;
+
+                    for (var vertex = 0; vertex < count; vertex++) {
+                        var next = (vertex + 1) % count;
+
+                        doubleArea += source[vertex * 2] * source[next * 2 + 1]
+                            - source[next * 2] * source[vertex * 2 + 1];
+                    }
+
+                    if (Math.abs(doubleArea) * 0.5f <= AREA_EPSILON)
+                        continue;
+                }
 
                 var clippedMinY = vertical ? minY : Float.POSITIVE_INFINITY;
                 var clippedMaxY = vertical ? maxY : Float.NEGATIVE_INFINITY;

@@ -18,6 +18,11 @@ import com.mantodea.minecrpg.navigation.query.NavigationQuery;
  *
  * 迁移文档 6.2：独立线程池、异步构建与寻路、任务取消、主线程发布。
  * 任务参数全部为不可变对象，后台线程不接触 Minecraft World。
+ *
+ * 整改 N-06：
+ * - 过期（几何版本变化）或已被更新请求取代的结果不进入成功回调；
+ * - 取消的任务在后台被中断，且不会发布结果；
+ * - 发布前在主线程再校验一次版本，避免旧结果覆盖新结果。
  */
 public final class NavigationTaskScheduler implements AutoCloseable {
     private final ExecutorService executor;
@@ -29,6 +34,9 @@ public final class NavigationTaskScheduler implements AutoCloseable {
     private final AtomicLong sequence = new AtomicLong();
 
     private final ConcurrentHashMap<Long, Future<?>> futures = new ConcurrentHashMap<>();
+
+    /** 每个 Tile 已提交的最大请求版本，用于判断“旧结果是否已被新请求取代”。 */
+    private final ConcurrentHashMap<String, Long> latestRequestVersions = new ConcurrentHashMap<>();
 
     private final LongSupplier geometryVersionSupplier;
 
@@ -62,7 +70,7 @@ public final class NavigationTaskScheduler implements AutoCloseable {
         NavigationBuildRequest request,
         Consumer<NavigationBuildResult> onSuccess
     ) {
-        return submitBuild(request, onSuccess, error -> {});
+        return submitBuild(request, onSuccess, discarded -> {}, error -> {});
     }
 
     public NavigationTaskHandle submitBuild(
@@ -70,12 +78,31 @@ public final class NavigationTaskScheduler implements AutoCloseable {
         Consumer<NavigationBuildResult> onSuccess,
         Consumer<Throwable> onFailure
     ) {
-        if (request == null || onSuccess == null)
+        return submitBuild(request, onSuccess, discarded -> {}, onFailure);
+    }
+
+    /**
+     * 提交构建任务。
+     *
+     * @param onSuccess   仅当结果有效（未过期、未被新请求取代、未取消）时回调
+     * @param onDiscarded 结果过期或被取消时回调，调用方可以据此记录/重试
+     * @param onFailure   构建异常时回调
+     */
+    public NavigationTaskHandle submitBuild(
+        NavigationBuildRequest request,
+        Consumer<NavigationBuildResult> onSuccess,
+        Consumer<NavigationBuildResult> onDiscarded,
+        Consumer<Throwable> onFailure
+    ) {
+        if (request == null || onSuccess == null || onDiscarded == null || onFailure == null)
             throw new IllegalArgumentException("Build task input cannot be null");
 
         var id = sequence.incrementAndGet();
+        var key = tileKey(request);
         var futureReference = new AtomicReference<Future<?>>();
         var handle = new NavigationTaskHandle(id, "build", () -> cancel(futureReference));
+
+        latestRequestVersions.merge(key, request.requestVersion(), Math::max);
 
         var future = executor.submit(() -> {
             try {
@@ -88,11 +115,27 @@ public final class NavigationTaskScheduler implements AutoCloseable {
                     request.tileZ(),
                     request.salt()
                 );
+                var result = new NavigationBuildResult(tile, false, request.requestVersion());
 
-                var stale = isStale(request.snapshot().geometryVersion());
-                var result = new NavigationBuildResult(tile, stale, request.requestVersion());
+                dispatcher.execute(() -> {
+                    if (handle.cancelled()) {
+                        onDiscarded.accept(new NavigationBuildResult(result.tile(), true, result.requestVersion()));
 
-                dispatcher.execute(() -> onSuccess.accept(result));
+                        return;
+                    }
+
+                    var latest = latestRequestVersions.getOrDefault(key, Long.MIN_VALUE);
+
+                    if (request.requestVersion() < latest || isStale(request.snapshot().geometryVersion())) {
+                        onDiscarded.accept(new NavigationBuildResult(result.tile(), true, result.requestVersion()));
+
+                        return;
+                    }
+
+                    onSuccess.accept(result);
+                });
+            } catch (NavigationTaskCancelledException cancelled) {
+                // 整改 N-06：取消后不发布任何结果。
             } catch (Throwable error) {
                 dispatcher.execute(() -> onFailure.accept(error));
             } finally {
@@ -118,7 +161,7 @@ public final class NavigationTaskScheduler implements AutoCloseable {
         Consumer<NavigationQueryResult> onSuccess,
         Consumer<Throwable> onFailure
     ) {
-        if (request == null || onSuccess == null)
+        if (request == null || onSuccess == null || onFailure == null)
             throw new IllegalArgumentException("Query task input cannot be null");
 
         var id = sequence.incrementAndGet();
@@ -136,8 +179,16 @@ public final class NavigationTaskScheduler implements AutoCloseable {
                 );
                 var result = new NavigationQueryResult(path, request.requestVersion());
 
-                dispatcher.execute(() -> onSuccess.accept(result));
+                dispatcher.execute(() -> {
+                    if (handle.cancelled())
+                        return;
+
+                    onSuccess.accept(result);
+                });
             } catch (Throwable error) {
+                if (handle.cancelled())
+                    return;
+
                 dispatcher.execute(() -> onFailure.accept(error));
             } finally {
                 futures.remove(id);
@@ -148,6 +199,10 @@ public final class NavigationTaskScheduler implements AutoCloseable {
         futures.put(id, future);
 
         return handle;
+    }
+
+    private String tileKey(NavigationBuildRequest request) {
+        return request.agentProfileId() + '\u0000' + request.tileX() + ',' + request.tileZ();
     }
 
     private boolean isStale(long expectedGeometryVersion) {

@@ -44,11 +44,18 @@ if ($LASTEXITCODE -ne 0) {
     throw "Compilation failed with exit code $LASTEXITCODE"
 }
 
-Write-Host 'Running NavigationSelfTest...'
-Write-Host ''
+$suites = @(
+    'com.mantodea.minecrpg.navigation.demo.NavigationSelfTest',
+    'com.mantodea.minecrpg.navigation.demo.RemediationSelfTest'
+)
 
-& $java '-Dstdout.encoding=UTF-8' -cp $classes com.mantodea.minecrpg.navigation.demo.NavigationSelfTest
+foreach ($suite in $suites) {
+    Write-Host ''
+    Write-Host "Running $suite ..."
 
-if ($LASTEXITCODE -ne 0) {
-    throw "Self test failed with exit code $LASTEXITCODE"
+    & $java '-Dstdout.encoding=UTF-8' -cp $classes $suite
+
+    if ($LASTEXITCODE -ne 0) {
+        throw "$suite failed with exit code $LASTEXITCODE"
+    }
 }

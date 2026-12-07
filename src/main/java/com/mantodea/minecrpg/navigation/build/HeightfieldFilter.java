@@ -47,12 +47,14 @@ public final class HeightfieldFilter {
     /**
      * 悬崖边缘处理：某一方向上不存在可衔接的邻接表面时，该 Span 不可行走。
      *
-     * 迁移文档 3.2 第 2 条。
+     * 整改 N-04：上升与下降分别判断。邻居整体高于爬升能力时视为墙体（不构成悬崖），
+     * 只有存在明显下降（低于允许下降高度）且没有可衔接表面时才判定为悬崖。
      */
     public void filterLedges(Heightfield heightfield, NavigationBuildConfig config) {
         validate(heightfield, config);
 
         var walkableClimb = config.walkableClimb();
+        var walkableDrop = config.walkableDrop();
 
         for (var z = 0; z < heightfield.depth(); z++)
             for (var x = 0; x < heightfield.width(); x++) {
@@ -64,39 +66,63 @@ public final class HeightfieldFilter {
                     if (!span.walkable())
                         continue;
 
-                    if (isLedge(heightfield, x, z, span, walkableClimb))
+                    if (isLedge(heightfield, x, z, span, walkableClimb, walkableDrop))
                         span.setArea(NavigationBuildConfig.NULL_AREA);
                 }
             }
     }
 
-    private boolean isLedge(Heightfield heightfield, int x, int z, Span span, int walkableClimb) {
+    private boolean isLedge(
+        Heightfield heightfield,
+        int x,
+        int z,
+        Span span,
+        int walkableClimb,
+        int walkableDrop
+    ) {
+        var surface = span.max();
+
         for (var direction = 0; direction < CompactSpan.DIRECTION_COUNT; direction++) {
             var neighborX = x + neighborOffsetX(direction);
             var neighborZ = z + neighborOffsetZ(direction);
 
             if (!heightfield.inBounds(neighborX, neighborZ)) {
-                // 世界边界：抬高超过一级爬升的 Span 视为无法跨越的边缘。
-                if (span.min() > walkableClimb)
+                // 世界边界：抬高超过下降能力的 Span 视为无法跨越的边缘。
+                if (span.min() > walkableDrop)
                     return true;
 
                 continue;
             }
 
             var neighborCell = heightfield.cell(neighborX, neighborZ);
-            var reachable = false;
+
+            if (neighborCell.spanCount() == 0)
+                return true;
+
+            var hasConnected = false;
+            var hasReachableDrop = false;
 
             for (var index = 0; index < neighborCell.spanCount(); index++) {
                 var neighbor = neighborCell.span(index);
 
-                if (neighbor.max() >= span.max() - walkableClimb) {
-                    reachable = true;
+                // 只有可行走的邻居表面才能作为落脚面；墙体/侧面 Span 不能当成“有衔接”。
+                if (!neighbor.walkable())
+                    continue;
 
-                    break;
-                }
+                var rise = neighbor.max() - surface;
+
+                if (rise >= -walkableDrop && rise <= walkableClimb)
+                    hasConnected = true;
+
+                if (rise < -walkableDrop)
+                    hasReachableDrop = true;
             }
 
-            if (!reachable)
+            if (hasConnected)
+                continue;
+
+            // 没有任何可衔接表面时：存在明显下降 → 悬崖；邻居全部高于爬升能力 → 墙体，不算悬崖。
+            if (hasReachableDrop)
                 return true;
         }
 

@@ -228,6 +228,11 @@ public final class PolygonMeshBuilder {
                 if (candidate == loop)
                     continue;
 
+                // 只有同一 Region 的轮廓才可能构成孔洞；其他 Region 的轮廓在几何上被包含时
+                // 仍然是一个独立的可用走区域，不能被当成孔洞（整改 N-09 连带修复）。
+                if (candidate.contour.regionId() != loop.contour.regionId())
+                    continue;
+
                 var candidateArea = Math.abs(signedArea(candidate.ids, positions));
 
                 if (candidateArea <= Math.abs(area) || candidateArea >= parentArea)

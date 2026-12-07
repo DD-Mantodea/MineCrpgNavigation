@@ -394,4 +394,96 @@ public final class RegionPartitioner {
 
         return maxRegion;
     }
+
+    /**
+     * 统计“同一 Region 内部存在多个连通分量”的 Region 数量（整改 N-09）。
+     *
+     * 每个 Region 必须由 4 连通的可行走 Span 组成；出现多个分量说明区域合并破坏了连通性。
+     */
+    public int countDisconnectedRegions(CompactHeightfield heightfield) {
+        var maxRegion = countRegions(heightfield);
+
+        if (maxRegion == 0)
+            return 0;
+
+        var visited = new boolean[heightfield.spanCount()];
+        var components = new int[maxRegion + 1];
+        var stack = new ArrayDeque<Integer>();
+
+        for (var start = 0; start < heightfield.spanCount(); start++) {
+            var span = heightfield.span(start);
+
+            if (visited[start] || !span.walkable() || span.region() <= 0)
+                continue;
+
+            var region = span.region();
+
+            components[region]++;
+
+            stack.push(start);
+            visited[start] = true;
+
+            while (!stack.isEmpty()) {
+                var current = stack.pop();
+                var currentSpan = heightfield.span(current);
+
+                for (var direction = 0; direction < CompactSpan.DIRECTION_COUNT; direction++) {
+                    var neighbor = currentSpan.connection(direction);
+
+                    if (neighbor < 0 || visited[neighbor])
+                        continue;
+
+                    var neighborSpan = heightfield.span(neighbor);
+
+                    if (!neighborSpan.walkable() || neighborSpan.region() != region)
+                        continue;
+
+                    visited[neighbor] = true;
+                    stack.push(neighbor);
+                }
+            }
+        }
+
+        var disconnected = 0;
+
+        for (var region = 1; region <= maxRegion; region++)
+            if (components[region] > 1)
+                disconnected++;
+
+        return disconnected;
+    }
+
+    /**
+     * 统计未分配 Region 的可行走 Span 数量（整改 N-09）。
+     */
+    public int countUnassignedWalkable(CompactHeightfield heightfield) {
+        var unassigned = 0;
+
+        for (var index = 0; index < heightfield.spanCount(); index++) {
+            var span = heightfield.span(index);
+
+            if (span.walkable() && span.region() <= 0)
+                unassigned++;
+        }
+
+        return unassigned;
+    }
+
+    /**
+     * 区域编号签名，用于验证划分结果的可重复性。
+     */
+    public String regionSignature(CompactHeightfield heightfield) {
+        var builder = new StringBuilder();
+
+        for (var index = 0; index < heightfield.spanCount(); index++) {
+            var span = heightfield.span(index);
+
+            if (span.walkable())
+                builder.append(span.region()).append(',');
+
+            builder.append(';');
+        }
+
+        return builder.toString();
+    }
 }

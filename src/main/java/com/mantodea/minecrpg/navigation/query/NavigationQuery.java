@@ -27,6 +27,9 @@ import com.mantodea.minecrpg.navigation.traversal.TraversalTrajectory;
 public final class NavigationQuery {
     private static final float EPSILON = 1.0E-4f;
 
+    /** 射线离开多边形的最小参数，用于排除起点所在边。 */
+    private static final float EDGE_EXIT_EPSILON = 2.0E-4f;
+
     private static final float PORTAL_MATCH_TOLERANCE = 0.9f;
 
     private static final int MAX_RAYCAST_STEPS = 64;
@@ -43,6 +46,13 @@ public final class NavigationQuery {
 
     public NavigationQuery(NavigationMesh mesh) {
         this(mesh, null);
+    }
+
+    /**
+     * 使用已发布快照构造查询（整改 N-05：查询线程持有单一稳定版本）。
+     */
+    public NavigationQuery(com.mantodea.minecrpg.navigation.mesh.NavigationMeshSnapshot snapshot) {
+        this(snapshot == null ? null : snapshot.mesh(), null);
     }
 
     public NavigationQuery(NavigationMesh mesh, TraversalRegistry traversalRegistry) {
@@ -188,7 +198,8 @@ public final class NavigationQuery {
                     first[0], first[2], second[0], second[2]
                 );
 
-                if (!Float.isNaN(t) && t < bestT) {
+                // 起点恰好落在多边形边上时，入口边也会以极小 t 命中；必须排除，否则会沿入口边折返。
+                if (!Float.isNaN(t) && t > EDGE_EXIT_EPSILON && t < bestT) {
                     bestT = t;
                     bestEdge = edgeIndex;
                 }
@@ -207,7 +218,7 @@ public final class NavigationQuery {
             if (clamped >= 1.0f - EPSILON)
                 return new NavigationRaycastHit(currentRef, hitPoint, totalDistance, false);
 
-            var link = polygon.link(bestEdge);
+            var link = selectLink(polygon, bestEdge, hitPoint.y());
 
             if (link == null)
                 return new NavigationRaycastHit(currentRef, hitPoint, distance(start, hitPoint.toArray()), true);
@@ -531,6 +542,35 @@ public final class NavigationQuery {
         var edgeEnd = new NavigationPoint(second[0], second[1], second[2]);
 
         return new NavigationPortal(edgeStart, edgeEnd);
+    }
+
+    /**
+     * 在一条边的多个候选链接中挑选高度最接近的一个（整改 N-07：接缝允许一对多）。
+     */
+    private NavigationLink selectLink(NavigationPolygon polygon, int edgeIndex, float height) {
+        NavigationLink best = null;
+        var bestDistance = Float.POSITIVE_INFINITY;
+
+        for (var candidate : polygon.links()) {
+            if (candidate.edgeIndex() != edgeIndex)
+                continue;
+
+            var tile = mesh.tileByRef(candidate.targetPolygonRef());
+            var target = mesh.polygon(candidate.targetPolygonRef());
+
+            if (tile == null || target == null)
+                continue;
+
+            var center = NavigationPolygonGeometry.center(tile, target);
+            var distance = Math.abs(center[1] - height);
+
+            if (distance < bestDistance) {
+                bestDistance = distance;
+                best = candidate;
+            }
+        }
+
+        return best;
     }
 
     private NavigationSpatialQuery spatialQuery(NavigationMesh mesh, int tileIndex) {

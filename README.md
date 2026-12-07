@@ -33,13 +33,16 @@ pwsh -File scripts/verify.ps1
 
 Gradle 构建从 MineCrpg 复制而来（wrapper 版本一致），仅保留 `java-library` 插件。
 
-### 自检覆盖（42 项）
+### 自检覆盖（42 + 132 项）
 
-`com.mantodea.minecrpg.navigation.demo.NavigationSelfTest` 覆盖：
-几何快照 → 体素化 → 高度场过滤 → 紧凑高度场 → 区域划分 → 轮廓 → 凸多边形 → Detail Mesh →
-最近多边形 / 高度 / 最近点 / 射线 → 多边形 A* → Portal + Funnel → 特殊通行段拆分 →
-行动点评估 → 移动执行器 → 动态障碍校验 → 二进制持久化往返 → 异步构建调度 → Section 几何采集与失效 →
-**分块构建与边界裁剪 → 跨 Tile 邻接 → 跨边界寻路 → 多 Tile 持久化 → Tile 原子替换与旧引用失效 → Section→Tile 依赖索引** → API 门面。
+两个独立入口，均由 `scripts/verify.ps1` 执行：
+
+- `demo.NavigationSelfTest`（42 项）：端到端链路（几何 → NavMesh → 寻路 → 存储 → 分块 → 调度）。
+- `demo.RemediationSelfTest`（132 项）：审查整改回归 —— Funnel（N-01）、Tile 引用（N-02）、连接一致性（N-03）、
+  Ledge 上升/下降（N-04）、发布态不可变与并发快照（N-05）、过期/取消任务（N-06）、一对多接缝（N-07）、
+  对角距离侵蚀（N-08）、区域连通性与编号稳定（N-09）、Detail Mesh 精度（N-10）。
+
+整改项与状态见 `docs/审查整改记录.md`。
 
 ## 目录结构（对应迁移文档 2.1）
 
@@ -95,7 +98,8 @@ src/main/java/com/mantodea/minecrpg/navigation/
    - `collectSectionBoxes(SectionCoordinate)` 读取 `Level` 的 `BlockState` / `VoxelShape`，转换成 `GeometryBox`；
    - 方块变化时调用 `GeometryInvalidationHandler.markDirty(...)`。
 2. **构建**：主线程 `provider.capture(bounds)` 得到不可变 `GeometrySnapshot`，交给 `NavigationTaskScheduler.submitBuild(...)`。
-3. **网格注册**：构建结果通过 `NavigationMeshRegistry.register(dimensionId, profileId, mesh)` 发布。
+3. **网格注册**：构建结果通过 `NavigationMeshPublisher.publish(mesh)` 原子发布（构造时深拷贝并冻结），
+   查询线程持有 `NavigationMeshSnapshot` 读取稳定版本；也可直接 `NavigationMeshRegistry.register(...)`。
 4. **寻路**：`NavigationAPI.findPath(...)` 或 `NavigationController`；RPG 角色状态保存在 `NavigationAgent`，不与 `MobEntity` 绑定。
 5. **表现**：`NavigationDebugRenderer` 输出的线段 / 点交给现有 `PathPreviewRenderer`，不引入新的渲染框架。
 6. **特殊通行**：门、梯子、跳跃点实现 `TraversalProvider` / `TraversalDefinition` 并注册到 `TraversalRegistry`，不做方块类型扫描。

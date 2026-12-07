@@ -13,13 +13,15 @@ import com.mantodea.minecrpg.navigation.geometry.GeometryBounds;
 public final class NavigationTile {
     private final int tileX;
     private final int tileZ;
-    private final int salt;
+    private int salt;
     private final GeometryBounds bounds;
     private final String agentProfileId;
     private final long geometryVersion;
     private final ArrayList<NavigationVertex> vertices;
     private final ArrayList<NavigationPolygon> polygons;
     private final ArrayList<NavigationPolygonDetail> details;
+
+    private boolean frozen;
 
     public NavigationTile(
         int tileX,
@@ -61,6 +63,29 @@ public final class NavigationTile {
         return salt;
     }
 
+    /**
+     * 设置 Salt。
+     *
+     * 整改 N-02：Tile 索引发生位移或被替换时必须换 Salt，使旧引用无法解析到新数据。
+     */
+    public void setSalt(int value) {
+        ensureMutable();
+
+        if (value < 0 || value > NavigationPolygonRef.MAX_SALT)
+            throw new IllegalArgumentException("Navigation tile salt is out of range");
+
+        salt = value;
+    }
+
+    /**
+     * Salt 自增（到达上限后回绕）。
+     */
+    public void bumpSalt() {
+        ensureMutable();
+
+        salt = (salt + 1) % (NavigationPolygonRef.MAX_SALT + 1);
+    }
+
     public GeometryBounds bounds() {
         return bounds;
     }
@@ -73,16 +98,57 @@ public final class NavigationTile {
         return geometryVersion;
     }
 
+    /**
+     * 发布态只读视图：冻结后返回独立副本，外部修改不会影响 Tile（整改 N-05）。
+     */
     public ArrayList<NavigationVertex> vertices() {
-        return vertices;
+        return frozen ? new ArrayList<>(vertices) : vertices;
     }
 
     public ArrayList<NavigationPolygon> polygons() {
-        return polygons;
+        return frozen ? new ArrayList<>(polygons) : polygons;
     }
 
     public ArrayList<NavigationPolygonDetail> details() {
-        return details;
+        return frozen ? new ArrayList<>(details) : details;
+    }
+
+    /**
+     * 冻结 Tile 与其中全部多边形。
+     */
+    public void freeze() {
+        for (var polygon : polygons)
+            polygon.freeze();
+
+        frozen = true;
+    }
+
+    public boolean frozen() {
+        return frozen;
+    }
+
+    /**
+     * 生成一份独立的冻结副本，用于发布快照的数据隔离。
+     */
+    public NavigationTile frozenCopy() {
+        var copy = new NavigationTile(tileX, tileZ, salt, bounds, agentProfileId, geometryVersion);
+
+        copy.vertices.addAll(vertices);
+
+        for (var polygon : polygons)
+            copy.polygons.add(polygon.copy());
+
+        for (var detail : details)
+            copy.details.add(new NavigationPolygonDetail(detail.polygonId(), detail.vertices(), detail.indices()));
+
+        copy.freeze();
+
+        return copy;
+    }
+
+    private void ensureMutable() {
+        if (frozen)
+            throw new IllegalStateException("Navigation tile is frozen and cannot be modified");
     }
 
     public int vertexCount() {
@@ -97,6 +163,8 @@ public final class NavigationTile {
         if (vertex == null)
             throw new IllegalArgumentException("Navigation vertex cannot be null");
 
+        ensureMutable();
+
         vertices.add(vertex);
 
         return vertices.size() - 1;
@@ -106,12 +174,16 @@ public final class NavigationTile {
         if (polygon == null)
             throw new IllegalArgumentException("Navigation polygon cannot be null");
 
+        ensureMutable();
+
         polygons.add(polygon);
     }
 
     public void addDetail(NavigationPolygonDetail detail) {
         if (detail == null)
             throw new IllegalArgumentException("Navigation polygon detail cannot be null");
+
+        ensureMutable();
 
         details.add(detail);
     }
@@ -136,17 +208,26 @@ public final class NavigationTile {
     }
 
     /**
-     * 用实际 Tile 索引重写邻接引用。
+     * 用实际 Tile 索引重写内部邻接引用。
      *
-     * 构建阶段 Tile 尚未加入 NavigationMesh，引用统一以 Tile 索引 0 + 本 Tile Salt 生成；
+     * 构建阶段 Tile 尚未加入 NavigationMesh，内部引用统一以 Tile 索引 0 + 本 Tile Salt 生成；
      * 挂载到网格时必须重写，否则多 Tile 场景下的引用会指向错误的 Tile（迁移文档 4.1）。
+     *
+     * 整改 N-02：跨 Tile 链接的目标索引与 Salt 属于另一个 Tile，这里必须原样保留，
+     * 由 NavigationMesh 在索引稳定后统一清理并重建。
      */
     public void repackLinks(int tileIndex) {
+        ensureMutable();
+
         for (var polygon : polygons) {
             var links = polygon.links();
 
             for (var index = 0; index < links.size(); index++) {
                 var link = links.get(index);
+
+                if (link.external())
+                    continue;
+
                 var targetPolygon = NavigationPolygonRef.polygonIndex(link.targetPolygonRef());
                 var repacked = NavigationPolygonRef.pack(tileIndex, targetPolygon, salt);
 

@@ -14,6 +14,7 @@ public final class NavigationAgentProfile {
     private final float height;
     private final float radius;
     private final float maxClimb;
+    private final float maxDrop;
     private final float maxSlopeDegrees;
     private final boolean canTraverseWater;
     private final float cellSize;
@@ -35,6 +36,36 @@ public final class NavigationAgentProfile {
         int maxEdgeLength,
         int maxVertsPerPoly
     ) {
+        this(
+            id,
+            height,
+            radius,
+            maxClimb,
+            maxClimb * 2.0f,
+            maxSlopeDegrees,
+            canTraverseWater,
+            cellSize,
+            cellHeight,
+            maxSimplificationError,
+            maxEdgeLength,
+            maxVertsPerPoly
+        );
+    }
+
+    public NavigationAgentProfile(
+        String id,
+        float height,
+        float radius,
+        float maxClimb,
+        float maxDrop,
+        float maxSlopeDegrees,
+        boolean canTraverseWater,
+        float cellSize,
+        float cellHeight,
+        float maxSimplificationError,
+        int maxEdgeLength,
+        int maxVertsPerPoly
+    ) {
         if (id == null || id.isBlank())
             throw new IllegalArgumentException("Agent profile id cannot be blank");
 
@@ -47,6 +78,9 @@ public final class NavigationAgentProfile {
         if (!Float.isFinite(maxClimb) || maxClimb < 0.0f)
             throw new IllegalArgumentException("Agent maximum climb must be finite and non-negative");
 
+        if (!Float.isFinite(maxDrop) || maxDrop < 0.0f)
+            throw new IllegalArgumentException("Agent maximum drop must be finite and non-negative");
+
         if (!Float.isFinite(maxSlopeDegrees) || maxSlopeDegrees < 0.0f || maxSlopeDegrees >= 90.0f)
             throw new IllegalArgumentException("Agent maximum slope must be within [0, 90)");
 
@@ -57,6 +91,7 @@ public final class NavigationAgentProfile {
         this.height = height;
         this.radius = radius;
         this.maxClimb = maxClimb;
+        this.maxDrop = maxDrop;
         this.maxSlopeDegrees = maxSlopeDegrees;
         this.canTraverseWater = canTraverseWater;
         this.cellSize = cellSize;
@@ -67,10 +102,23 @@ public final class NavigationAgentProfile {
     }
 
     /**
-     * BG3 风格人类体型默认档案：身高 1.8、半径 0.4、可直接爬升一格。
+     * BG3 风格人类体型默认档案：身高 1.8、半径 0.4、可直接爬升一格、可安全下降两格。
      */
     public static NavigationAgentProfile humanoid(String id) {
-        return new NavigationAgentProfile(id, 1.8f, 0.4f, 1.05f, 45.0f, true, 0.25f, 0.2f, 1.3f, 12, 6);
+        return new NavigationAgentProfile(
+            id,
+            1.8f,
+            0.4f,
+            1.05f,
+            2.05f,
+            45.0f,
+            true,
+            0.25f,
+            0.2f,
+            1.3f,
+            12,
+            6
+        );
     }
 
     public String id() {
@@ -87,6 +135,10 @@ public final class NavigationAgentProfile {
 
     public float maxClimb() {
         return maxClimb;
+    }
+
+    public float maxDrop() {
+        return maxDrop;
     }
 
     public float maxSlopeDegrees() {
@@ -113,6 +165,7 @@ public final class NavigationAgentProfile {
             .agentHeight(height)
             .agentRadius(radius)
             .agentMaxClimb(maxClimb)
+            .agentMaxDrop(maxDrop)
             .agentMaxSlopeDegrees(maxSlopeDegrees)
             .cellSize(cellSize)
             .cellHeight(cellHeight)

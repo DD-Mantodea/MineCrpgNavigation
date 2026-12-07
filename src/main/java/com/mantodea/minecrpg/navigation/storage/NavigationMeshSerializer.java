@@ -27,7 +27,10 @@ import com.mantodea.minecrpg.navigation.mesh.NavigationVertex;
 public final class NavigationMeshSerializer {
     public static final int MAGIC = 0x4D_43_4E_56;
 
-    public static final int FORMAT_VERSION = 1;
+    public static final int FORMAT_VERSION = 2;
+
+    /** 兼容读取的最小格式版本。 */
+    public static final int MIN_SUPPORTED_VERSION = 1;
 
     public byte[] serialize(NavigationMesh mesh, NavigationBuildConfig config) throws IOException {
         if (mesh == null)
@@ -67,7 +70,7 @@ public final class NavigationMeshSerializer {
 
             var version = input.readInt();
 
-            if (version != FORMAT_VERSION)
+            if (version < MIN_SUPPORTED_VERSION || version > FORMAT_VERSION)
                 throw new IOException("Unsupported navigation mesh format version: " + version);
 
             var tileCount = input.readInt();
@@ -76,7 +79,7 @@ public final class NavigationMeshSerializer {
                 throw new IOException("Invalid tile count: " + tileCount);
 
             if (input.readBoolean())
-                readConfig(input);
+                readConfig(input, version);
 
             var mesh = new NavigationMesh();
 
@@ -94,6 +97,7 @@ public final class NavigationMeshSerializer {
         output.writeFloat(config.agentHeight());
         output.writeFloat(config.agentRadius());
         output.writeFloat(config.agentMaxClimb());
+        output.writeFloat(config.agentMaxDrop());
         output.writeFloat(config.agentMaxSlopeDegrees());
         output.writeFloat(config.cellSize());
         output.writeFloat(config.cellHeight());
@@ -107,10 +111,15 @@ public final class NavigationMeshSerializer {
         output.writeUTF(config.partitionType().name());
     }
 
-    private void readConfig(DataInputStream input) throws IOException {
+    private void readConfig(DataInputStream input, int version) throws IOException {
         input.readFloat();
         input.readFloat();
         input.readFloat();
+
+        // 整改 N-04：格式版本 2 起记录 agentMaxDrop。
+        if (version >= 2)
+            input.readFloat();
+
         input.readFloat();
         input.readFloat();
         input.readFloat();
@@ -166,13 +175,13 @@ public final class NavigationMeshSerializer {
             var selfLinks = 0;
 
             for (var link : polygon.links())
-                if (NavigationPolygonRef.tileIndex(link.targetPolygonRef()) == tileIndex)
+                if (!link.external())
                     selfLinks++;
 
             output.writeInt(selfLinks);
 
             for (var link : polygon.links()) {
-                if (NavigationPolygonRef.tileIndex(link.targetPolygonRef()) != tileIndex)
+                if (link.external())
                     continue;
 
                 output.writeLong(link.targetPolygonRef());

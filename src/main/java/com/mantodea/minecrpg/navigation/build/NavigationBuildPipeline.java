@@ -70,22 +70,44 @@ public final class NavigationBuildPipeline {
 
         var heightfield = voxelizer.build(snapshot, buildBounds, config);
 
+        checkCancelled();
+
         heightfieldFilter.filterLowHangingObstacles(heightfield, config);
         heightfieldFilter.filterLedges(heightfield, config);
         heightfieldFilter.filterLowClearance(heightfield, config);
 
+        checkCancelled();
+
         var compactHeightfield = compactHeightfieldBuilder.build(heightfield, config);
+
+        checkCancelled();
 
         regionPartitioner.buildDistanceField(compactHeightfield);
         regionPartitioner.partition(compactHeightfield, config);
+
+        checkCancelled();
 
         var contourSet = contourBuilder.build(compactHeightfield, config);
 
         contourSet.setTileIdentity(tileX, tileZ, salt, agentProfileId, snapshot.geometryVersion());
         contourSet.setClipBounds(bounds);
 
+        checkCancelled();
+
         var tile = polygonMeshBuilder.build(contourSet, config);
 
+        checkCancelled();
+
         return detailMeshBuilder.build(tile, compactHeightfield, config);
+    }
+
+    /**
+     * 整改 N-06：在每个耗时阶段之间检查线程中断，使任务取消能真正终止构建。
+     */
+    private void checkCancelled() {
+        if (Thread.currentThread().isInterrupted())
+            throw new com.mantodea.minecrpg.navigation.runtime.NavigationTaskCancelledException(
+                "Navigation build cancelled"
+            );
     }
 }
