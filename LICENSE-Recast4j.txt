@@ -1,0 +1,29 @@
+Recast4j — zlib License
+========================
+
+Copyright notice:
+  原始版权行请从 recast4j 仓库的 License.txt 原样复制并保留在此处
+  https://github.com/recast4j/recast4j/blob/main/License.txt
+
+  迁移说明：本库在离线环境完成，未能联网抓取原始 License.txt。
+  按迁移文档 12.1 的要求，正式发布前必须把原始版权行与完整许可证文本替换到本文件，
+  并确认 License.txt 与源码中的 “Based on Recast4j” 文件头同时存在。
+
+License text (zlib):
+
+This software is provided 'as-is', without any express or implied
+warranty.  In no event will the authors be held liable for any damages
+arising from the use of this software.
+
+Permission is granted to anyone to use this software for any purpose,
+including commercial applications, and to alter it and redistribute it
+freely, subject to the following restrictions:
+
+1. The origin of this software must not be misrepresented; you must not
+   claim that you wrote the original software. If you use this software
+   in a product, an acknowledgment in the product documentation would be
+   appreciated but is not required.
+2. Altered source versions must be plainly marked as such, and must not be
+   misrepresented as being the original software.
+3. This notice may not be removed or altered from any source
+   distribution.

@@ -1,0 +1,28 @@
+plugins {
+    id 'java-library'
+}
+
+// 独立库：不依赖 NeoForge / Minecraft，可在任意 Java 21 环境编译与验证。
+// 验证通过后再整体迁入 MineCrpg 的 com.mantodea.minecrpg.navigation。
+
+group = 'com.mantodea.minecrpg'
+version = '1.0.0'
+
+base {
+    archivesName = 'minecrpg-navigation'
+}
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+tasks.register('navigationSelfTest', JavaExec) {
+    group = 'verification'
+    description = '运行导航库端到端自检（几何 -> NavMesh -> 寻路 -> 序列化）'
+
+    classpath = sourceSets.main.runtimeClasspath
+
+    mainClass = 'com.mantodea.minecrpg.navigation.demo.NavigationSelfTest'
+}
