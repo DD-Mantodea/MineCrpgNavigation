@@ -33,7 +33,7 @@ class CompactHeightfieldBuilderTest {
         field.addSpan(0, 0, 1.5, 1.75);
 
         CompactHeightfield compact =
-                CompactHeightfieldBuilder.build(field, 1.0, 0.5);
+                CompactHeightfieldBuilder.build(field, 4, 2);
 
         assertEquals(2, compact.getSpanCount());
 
@@ -54,7 +54,7 @@ class CompactHeightfieldBuilderTest {
         field.addSpan(0, 0, 1.0, 1.25);
 
         CompactHeightfield compact =
-                CompactHeightfieldBuilder.build(field, 1.0, 0.5);
+                CompactHeightfieldBuilder.build(field, 4, 2);
 
         assertEquals(1, compact.getSpanCount());
 
@@ -68,7 +68,7 @@ class CompactHeightfieldBuilderTest {
         Heightfield field = createField(1, 1);
 
         CompactHeightfield compact =
-                CompactHeightfieldBuilder.build(field, 1.0, 0.5);
+                CompactHeightfieldBuilder.build(field, 4, 2);
 
         assertEquals(0, compact.getSpanCount());
     }
@@ -81,7 +81,7 @@ class CompactHeightfieldBuilderTest {
         field.addSpan(0, 0, 1.0, 4.0);
 
         CompactHeightfield compact =
-                CompactHeightfieldBuilder.build(field, 1.0, 0.5);
+                CompactHeightfieldBuilder.build(field, 4, 2);
 
         assertEquals(0, compact.getSpanCount());
     }
@@ -94,7 +94,7 @@ class CompactHeightfieldBuilderTest {
         field.addSpan(1, 0, 0.25, 0.5);
 
         CompactHeightfield compact =
-                CompactHeightfieldBuilder.build(field, 1.0, 0.25);
+                CompactHeightfieldBuilder.build(field, 4, 1);
 
         assertEquals(2, compact.getSpanCount());
 
@@ -119,7 +119,7 @@ class CompactHeightfieldBuilderTest {
         field.addSpan(1, 0, 0.5, 0.75);
 
         CompactHeightfield compact =
-                CompactHeightfieldBuilder.build(field, 1.0, 0.25);
+                CompactHeightfieldBuilder.build(field, 4, 1);
 
         CompactSpan spanA = compact.getSpans(0, 0).get(0);
         CompactSpan spanB = compact.getSpans(1, 0).get(0);
@@ -141,7 +141,7 @@ void shouldNotConnectWhenVerticalOverlapIsTooSmall() {
     field.addSpan(1, 0, 2.75, 3.0);
 
     CompactHeightfield compact =
-            CompactHeightfieldBuilder.build(field, 1.0, 1.0);
+            CompactHeightfieldBuilder.build(field, 4, 4);
 
     CompactSpan spanA = compact.getSpans(0, 0).get(0);
     CompactSpan spanB = compact.getSpans(1, 0).get(0);

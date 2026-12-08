@@ -1,6 +1,8 @@
 package com.mantodea.minecrpg.navigation.core.heightfield;
 
 public final class HeightfieldFilter {
+    private static final int SPAN_MAX_HEIGHT = Integer.MAX_VALUE;
+
     private HeightfieldFilter() {}
 
     public static void filter(Heightfield heightfield, int walkableHeight, int walkableClimb) {
@@ -47,8 +49,6 @@ public final class HeightfieldFilter {
     public static void filterLedgeSpans(Heightfield heightfield, int walkableHeight, int walkableClimb) {
         validate(heightfield, walkableHeight, walkableClimb);
 
-        var maxHeight = (int) Math.ceil((heightfield.getMaxY() - heightfield.getMinY()) / heightfield.getCellHeight());
-
         for (var z = 0; z < heightfield.getDepth(); z++) {
             for (var x = 0; x < heightfield.getWidth(); x++) {
                 var spans = heightfield.getCell(x, z).getSpans();
@@ -63,12 +63,12 @@ public final class HeightfieldFilter {
 
                     var top = i + 1 < spans.size()
                         ? spans.get(i + 1).getSMin()
-                        : maxHeight;
+                        : SPAN_MAX_HEIGHT;
 
                     var minNeighborHeight = Long.MAX_VALUE;
 
                     var accessibleNeighborMinHeight = bot;
-                    var accessibleNeighborMaxHeight = top;
+                    var accessibleNeighborMaxHeight = bot;
 
                     var ledge = false;
 
@@ -93,7 +93,7 @@ public final class HeightfieldFilter {
                         var neighbors = heightfield.getCell(nx, nz).getSpans();
 
                         var neighborTop = neighbors.isEmpty()
-                            ? maxHeight
+                            ? SPAN_MAX_HEIGHT
                             : neighbors.get(0).getSMin();
 
                         if (Math.min(top, neighborTop) - bot >= walkableHeight) {
@@ -109,7 +109,7 @@ public final class HeightfieldFilter {
 
                             neighborTop = j + 1 < neighbors.size()
                                 ? neighbors.get(j + 1).getSMin()
-                                : maxHeight;
+                                : SPAN_MAX_HEIGHT;
 
                             var overlap = Math.min(top, neighborTop) - Math.max(bot, neighborBot);
 
@@ -140,8 +140,6 @@ public final class HeightfieldFilter {
     public static void filterWalkableLowHeightSpans(Heightfield heightfield, int walkableHeight) {
         validate(heightfield, walkableHeight, 0);
 
-        var maxHeight = (int) Math.ceil((heightfield.getMaxY() - heightfield.getMinY()) / heightfield.getCellHeight());
-
         for (var z = 0; z < heightfield.getDepth(); z++) {
             for (var x = 0; x < heightfield.getWidth(); x++) {
                 var spans = heightfield.getCell(x, z).getSpans();
@@ -156,7 +154,7 @@ public final class HeightfieldFilter {
 
                     var top = i + 1 < spans.size()
                         ? spans.get(i + 1).getSMin()
-                        : maxHeight;
+                        : SPAN_MAX_HEIGHT;
 
                     if (top - bot < walkableHeight)
                         span.setArea(NavigationArea.NULL);

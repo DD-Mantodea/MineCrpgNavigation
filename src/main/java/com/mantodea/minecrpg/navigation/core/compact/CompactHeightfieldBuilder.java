@@ -7,19 +7,15 @@ import com.mantodea.minecrpg.navigation.core.heightfield.Heightfield;
 public final class CompactHeightfieldBuilder {
     private CompactHeightfieldBuilder() {}
 
-    public static CompactHeightfield build(Heightfield heightfield, double walkableHeight, double walkableClimb) {
+    public static CompactHeightfield build(Heightfield heightfield, int walkableHeight, int walkableClimb) {
         if (heightfield == null)
             throw new IllegalArgumentException("Heightfield cannot be null");
         
-        if (!Double.isFinite(walkableHeight) || walkableHeight <= 0)
-            throw new IllegalArgumentException("Walkable height must be finite and positive");
+        if (walkableHeight <= 0)
+            throw new IllegalArgumentException("Walkable height must be positive");
 
-        if (!Double.isFinite(walkableClimb) || walkableClimb < 0)
-            throw new IllegalArgumentException("Walkable climb must be finite and non-negative");
-
-        var minHeight = (int) Math.ceil(walkableHeight / heightfield.getCellHeight());
-
-        var maxClimb = (int) Math.floor(walkableClimb / heightfield.getCellHeight());
+        if (walkableClimb < 0)
+            throw new IllegalArgumentException("Walkable climb must be non-negative");
 
         var maxHeight = (int) Math.ceil((heightfield.getMaxY() - heightfield.getMinY()) / heightfield.getCellHeight());
 
@@ -27,9 +23,9 @@ public final class CompactHeightfieldBuilder {
 
         var spans = new ArrayList<CompactSpan>();
 
-        buildFreeSpaces(heightfield, maxHeight, minHeight, cells, spans);
+        buildFreeSpaces(heightfield, maxHeight, walkableHeight, cells, spans);
 
-        buildConnections(heightfield.getWidth(), heightfield.getDepth(), minHeight, maxClimb, cells, spans);
+        buildConnections(heightfield.getWidth(), heightfield.getDepth(), walkableHeight, walkableClimb, cells, spans);
 
         return new CompactHeightfield(
             heightfield.getOriginX(), 
@@ -44,7 +40,7 @@ public final class CompactHeightfieldBuilder {
         );
     }
 
-    private static void buildFreeSpaces(Heightfield heightfield, int maxHeight, int minHeight, ArrayList<CompactCell> cells, ArrayList<CompactSpan> spans) {
+    private static void buildFreeSpaces(Heightfield heightfield, int maxHeight, int walkableHeight, ArrayList<CompactCell> cells, ArrayList<CompactSpan> spans) {
         for (var z = 0; z < heightfield.getDepth(); z++) {
             for (var x = 0; x < heightfield.getWidth(); x++) {
                 var cellStart = spans.size();
@@ -64,10 +60,13 @@ public final class CompactHeightfieldBuilder {
 
                     var freeHeight = freeMax - freeMin;
 
-                    if (freeHeight < minHeight)
+                    if (!solid.getArea().isWalkable())
                         continue;
 
-                    spans.add(new CompactSpan(freeMin, freeHeight));
+                    if (freeHeight < walkableHeight)
+                        continue;
+
+                    spans.add(new CompactSpan(freeMin, freeHeight, solid.getArea()));
                 }
 
                 cells.add(
@@ -77,90 +76,62 @@ public final class CompactHeightfieldBuilder {
         }
     } 
 
-    private static void buildConnections(int width, int depth, int minHeight, int maxClimb, ArrayList<CompactCell> cells, ArrayList<CompactSpan> spans) {
+    private static void buildConnections(int width, int depth, int walkableHeight, int walkableClimb, ArrayList<CompactCell> cells, ArrayList<CompactSpan> spans) {
         for (var z = 0; z < depth; z++) {
             for (var x = 0; x < width; x++) {
-                if (x + 1 < width)
-                    connectCells(cells, spans, x, z, x + 1, z, width, CompactDirection.EAST, minHeight, maxClimb);
+                var cell = cells.get(z * width + x);
 
-                if (z + 1 < depth)
-                    connectCells(cells, spans, x, z, x, z + 1, width, CompactDirection.SOUTH, minHeight, maxClimb);
+                for (var i = 0; i < cell.getCount(); i++) {
+                    var spanIndex = cell.getIndex() + i;
+
+                    var span = spans.get(spanIndex);
+
+                    for (var dir : CompactDirection.values()) {
+                        var neighborX = x + dir.getOffsetX();
+                        var neighborZ = z + dir.getOffsetZ();
+
+                        if (neighborX < 0 || neighborX >= width || neighborZ < 0 || neighborZ >= depth)
+                            continue;
+
+                        var neighbor = cells.get(neighborZ * width + neighborX);
+
+                        var neighborIndex = findFirstValidNeighbor(span, neighbor, spans, walkableHeight, walkableClimb);
+
+                        if (neighborIndex >= 0)
+                            span.setConnection(dir, neighborIndex);
+                    }
+                }
             }
         }
     }
 
-    private static void connectCells(ArrayList<CompactCell> cells, ArrayList<CompactSpan> spans, int ax, int az, int bx, int bz, int width, CompactDirection direction, int minHeight, int maxClimb) {
-        var cellA = cells.get(az * width + ax);
+    private static int findFirstValidNeighbor(CompactSpan source, CompactCell targetCell, ArrayList<CompactSpan> spans, int walkableHeight, int walkableClimb) {
+        var sourceBot = source.getY();
 
-        var cellB = cells.get(bz * width + bx);
-    
-        if (cellA.getCount() == 0 || cellB.getCount() == 0)
-            return;
-        
-        var opposite = direction.getOpposite();
-
-        for (var i = 0; i < cellA.getCount(); i++) {
-            var index = cellA.getIndex() + i;
-
-            var spanA = spans.get(index);
-
-            var bestB = findBestMatch(spanA, cellB, spans, minHeight, maxClimb);
-        
-            if (bestB < 0)
-                continue;
-
-            var spanB = spans.get(bestB);
-
-            var bestA = findBestMatch(spanB, cellA, spans, minHeight, maxClimb);
-
-            if (bestA != index)
-                continue;
-
-            spanA.setConnection(direction, bestB);
-
-            spanB.setConnection(opposite, index);
-        }
-    }
-
-    private static int findBestMatch(CompactSpan source, CompactCell targetCell, ArrayList<CompactSpan> spans, int minHeight, int maxClimb) {
-        var bestIndex = -1;
-        
-        var bestOverlap = -1;
-        
-        var bestFloorDiff = Integer.MAX_VALUE;
-
-        var sourceMin = source.getY();
-
-        var sourceMax = sourceMin + source.getHeight();
+        var sourceTop = sourceBot + source.getHeight();
 
         for (var i = 0; i < targetCell.getCount(); i++) {
-            var index = targetCell.getIndex() + i;
+            var targetIndex = targetCell.getIndex() + i;
 
-            var target = spans.get(index);
+            var target = spans.get(targetIndex);
 
             var floorDiff = Math.abs(source.getY() - target.getY());
 
-            if (floorDiff > maxClimb)
+            if (floorDiff > walkableClimb)
                 continue;
 
-            var targetMin = target.getY();
+            var targetBot = target.getY();
 
-            var targetMax = targetMin + target.getHeight();
+            var targetTop = targetBot + target.getHeight();
 
-            var overlap = Math.min(sourceMax, targetMax) - Math.max(sourceMin, targetMin);
-        
-            if (overlap < minHeight) 
+            var overlap = Math.min(sourceTop, targetTop) - Math.max(sourceBot, targetBot);
+
+            if (overlap < walkableHeight)
                 continue;
 
-            if (overlap > bestOverlap || (overlap == bestOverlap && floorDiff < bestFloorDiff)) {
-                bestIndex = index;
-
-                bestOverlap = overlap;
-
-                bestFloorDiff = floorDiff;
-            }
+            return targetIndex;
         }
 
-        return bestIndex;
+        return -1;
     }
 }

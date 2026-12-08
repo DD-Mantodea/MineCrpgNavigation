@@ -168,4 +168,109 @@ class HeightfieldFilterTest {
                 field.getCell(0, 0).getSpans().size()
         );
     }
+
+    @Test
+    void shouldKeepSpanAtHeightfieldTopBoundary() {
+        var field = createField(1, 1);
+
+        field.addSpan(0, 0, 15.0, 16.0, NavigationArea.WALKABLE);
+
+        HeightfieldFilter.filterWalkableLowHeightSpans(field, 3);
+
+        assertEquals(
+                NavigationArea.WALKABLE,
+                getSpan(field, 0, 0, 0).getArea()
+        );
+    }
+
+    @Test
+    void shouldKeepTopBoundarySpansWhenAllNeighborsAreAccessible() {
+        var field = createField(3, 3);
+
+        for (int z = 0; z < 3; z++) {
+            for (int x = 0; x < 3; x++) {
+                field.addSpan(
+                        x, z,
+                        15.0, 16.0,
+                        NavigationArea.WALKABLE
+                );
+            }
+        }
+
+        HeightfieldFilter.filterLedgeSpans(field, 3, 2);
+
+        assertEquals(
+                NavigationArea.WALKABLE,
+                getSpan(field, 1, 1, 0).getArea()
+        );
+    }
+
+    @Test
+    void shouldFindAccessibleNeighborAmongMultipleSpans() {
+        var field = createField(3, 3);
+
+        for (int z = 0; z < 3; z++) {
+            for (int x = 0; x < 3; x++) {
+                if (x == 2 && z == 1)
+                    continue;
+
+                field.addSpan(
+                        x, z,
+                        5.0, 6.0,
+                        NavigationArea.WALKABLE
+                );
+            }
+        }
+
+        field.addSpan(2, 1, 0.0, 1.0, NavigationArea.NULL);
+        field.addSpan(2, 1, 6.0, 7.0, NavigationArea.NULL);
+
+        HeightfieldFilter.filterLedgeSpans(field, 3, 4);
+
+        assertEquals(
+                NavigationArea.WALKABLE,
+                getSpan(field, 1, 1, 0).getArea()
+        );
+    }
+
+    @Test
+    void shouldRejectSpanNextToDropBeyondWalkableClimb() {
+        var field = createField(3, 3);
+
+        for (int z = 0; z < 3; z++) {
+            for (int x = 0; x < 3; x++) {
+                if (x == 2 && z == 1)
+                    continue;
+
+                field.addSpan(
+                        x, z,
+                        6.0, 7.0,
+                        NavigationArea.WALKABLE
+                );
+            }
+        }
+
+        field.addSpan(2, 1, 4.0, 5.0, NavigationArea.WALKABLE);
+
+        HeightfieldFilter.filterLedgeSpans(field, 3, 2);
+
+        assertEquals(
+                NavigationArea.NULL,
+                getSpan(field, 1, 1, 0).getArea()
+        );
+    }
+
+    @Test
+    void shouldRejectSpanAtHeightfieldBoundary() {
+        var field = createField(1, 1);
+
+        field.addSpan(0, 0, 0.0, 1.0, NavigationArea.WALKABLE);
+
+        HeightfieldFilter.filterLedgeSpans(field, 3, 2);
+
+        assertEquals(
+                NavigationArea.NULL,
+                getSpan(field, 0, 0, 0).getArea()
+        );
+    }
 }

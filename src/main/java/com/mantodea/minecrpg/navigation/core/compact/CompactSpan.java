@@ -2,6 +2,8 @@ package com.mantodea.minecrpg.navigation.core.compact;
 
 import java.util.Arrays;
 
+import com.mantodea.minecrpg.navigation.core.heightfield.NavigationArea;
+
 public final class CompactSpan {
     private final int y;
 
@@ -9,15 +11,21 @@ public final class CompactSpan {
 
     private final int[] connections = {-1, -1, -1, -1};
 
-    public CompactSpan(int y, int height) {
+    private final NavigationArea area;
+
+    public CompactSpan(int y, int height, NavigationArea area) {
         if (y < 0)
             throw new IllegalArgumentException("Y must be non-negative");
 
         if (height <= 0)
             throw new IllegalArgumentException("Height must be positive");
 
+        if (area == null)
+            throw new IllegalArgumentException("Area must be non-null");
+
         this.y = y;
         this.height = height;
+        this.area = area;
     }
 
     public int getY() {
@@ -30,6 +38,10 @@ public final class CompactSpan {
 
     public int getConnection(CompactDirection direction) {
         return connections[direction.ordinal()];
+    }
+
+    public NavigationArea getArea() {
+        return area;
     }
 
     void setConnection(CompactDirection direction, int spanIndex) {
