@@ -11,15 +11,15 @@ public final class CompactHeightfieldBuilder {
         if (heightfield == null)
             throw new IllegalArgumentException("Heightfield cannot be null");
         
-        if (!Double.isNaN(walkableHeight) || walkableHeight <= 0)
+        if (!Double.isFinite(walkableHeight) || walkableHeight <= 0)
             throw new IllegalArgumentException("Walkable height must be finite and positive");
 
-        if (!Double.isNaN(walkableClimb) || walkableClimb <= 0)
+        if (!Double.isFinite(walkableClimb) || walkableClimb <= 0)
             throw new IllegalArgumentException("Walkable climb must be finite and positive");
 
         var minHeight = (int) Math.ceil(walkableHeight / heightfield.getCellHeight());
 
-        var maxClimb = (int) Math.ceil(walkableClimb / heightfield.getCellHeight());
+        var maxClimb = (int) Math.floor(walkableClimb / heightfield.getCellHeight());
 
         var maxHeight = (int) Math.ceil((heightfield.getMaxY() - heightfield.getMinY()) / heightfield.getCellHeight());
 
@@ -80,6 +80,11 @@ public final class CompactHeightfieldBuilder {
     private static void buildConnections(int width, int depth, int minHeight, int maxClimb, ArrayList<CompactCell> cells, ArrayList<CompactSpan> spans) {
         for (var z = 0; z < depth; z++) {
             for (var x = 0; x < width; x++) {
+                if (x + 1 < width)
+                    connectCells(cells, spans, x, z, x + 1, z, width, CompactDirection.EAST, minHeight, maxClimb);
+
+                if (z + 1 < depth)
+                    connectCells(cells, spans, x, z, x, z + 1, width, CompactDirection.SOUTH, minHeight, maxClimb);
             }
         }
     }

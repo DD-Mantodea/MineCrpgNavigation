@@ -34,7 +34,7 @@ public final class CompactHeightfield {
     }
 
     public CompactCell getCell(int x, int z) {
-        if (x < 0 || z > 0 || x >= width || z >= depth) 
+        if (x < 0 || z < 0 || x >= width || z >= depth) 
             return null;
 
         return cells.get(z * width + x);
@@ -52,6 +52,9 @@ public final class CompactHeightfield {
         var cell = getCell(x, z);
 
         var result = new ArrayList<CompactSpan>();
+
+        if (cell == null)
+            return result;
 
         for (var i = 0; i < cell.getCount(); i++) 
             result.add(spans.get(cell.getIndex() + i));
