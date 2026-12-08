@@ -6,8 +6,8 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 public final class HeightfieldRasterizer {
     private HeightfieldRasterizer() {}
 
-    public static void rasterize(AABB aabb, Heightfield heightfield) {
-        if (aabb == null || heightfield == null)
+    public static void rasterize(AABB aabb, Heightfield heightfield, NavigationArea area) {
+        if (aabb == null || heightfield == null || area == null)
             throw new IllegalArgumentException("Arugments must be non-null");
 
         if (!isValidAABB(aabb))
@@ -39,15 +39,23 @@ public final class HeightfieldRasterizer {
 
         for (var z = minCellZ; z < maxCellZ; z++)
             for (var x = minCellX; x < maxCellX; x++)
-                heightfield.addSpan(x, z, aabb.minY, aabb.maxY);
+                heightfield.addSpan(x, z, aabb.minY, aabb.maxY, area);
     }
 
-    public static void rasterize(VoxelShape shape, double offsetX, double offsetY, double offsetZ, Heightfield heightfield) {
+    public static void rasterize(AABB aabb, Heightfield heightfield) {
+        rasterize(aabb, heightfield, NavigationArea.NULL);
+    }
+
+    public static void rasterize(VoxelShape shape, double offsetX, double offsetY, double offsetZ, Heightfield heightfield, NavigationArea area) {
         if (shape == null || heightfield == null)
             throw new IllegalArgumentException("Arugments must be non-null");
 
         for (var aabb : shape.toAabbs())
-            rasterize(aabb.move(offsetX, offsetY, offsetZ), heightfield);
+            rasterize(aabb.move(offsetX, offsetY, offsetZ), heightfield, area);
+    }
+
+    public static void rasterize(VoxelShape shape, double offsetX, double offsetY, double offsetZ, Heightfield heightfield) {
+        rasterize(shape, offsetX, offsetY, offsetZ, heightfield, NavigationArea.NULL);
     }
 
     public static void rasterize(VoxelShape shape, Heightfield heightfield) {

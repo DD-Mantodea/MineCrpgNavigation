@@ -5,15 +5,21 @@ public final class Span {
 
     private final int sMax;
 
-    public Span(int sMin, int sMax) {
+    private NavigationArea area;
+
+    public Span(int sMin, int sMax, NavigationArea area) {
         if (sMin < 0)
             throw new IllegalArgumentException("sMin must be non-negative");
 
         if (sMax <= sMin)
             throw new IllegalArgumentException("sMax must be greater than sMin");
 
+        if (area == null)
+            throw new IllegalArgumentException("Area cannot be null");
+
         this.sMin = sMin;
         this.sMax = sMax;
+        this.area = area;
     }
 
     public int getSMin() {
@@ -22,6 +28,17 @@ public final class Span {
 
     public int getSMax() {
         return sMax;
+    }
+
+    public NavigationArea getArea() {
+        return area;
+    }
+
+    void setArea(NavigationArea area) {
+        if (area == null)
+            throw new IllegalArgumentException("Area cannot be null");
+
+        this.area = area;
     }
 
     public int getHeight() {

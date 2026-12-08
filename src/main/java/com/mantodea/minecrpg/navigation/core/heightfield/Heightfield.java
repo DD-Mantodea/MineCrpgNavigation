@@ -113,7 +113,7 @@ public final class Heightfield {
         return getCell(x, z);
     }
 
-    public void addSpan(int x, int z, double worldMinY, double worldMaxY) {
+    public void addSpan(int x, int z, double worldMinY, double worldMaxY, NavigationArea area) {
         if (!Double.isFinite(worldMinY) || !Double.isFinite(worldMaxY))
             throw new IllegalArgumentException("Invalid span bounds");
 
@@ -122,6 +122,9 @@ public final class Heightfield {
 
         if (x < 0 || x >= width || z < 0 || z >= depth)
             throw new IndexOutOfBoundsException("Span outside Heightfield");
+
+        if (area == null)
+            throw new IllegalArgumentException("Area cannot be null");
 
         var clippedMin = Math.max(worldMinY, minY);
         var clippedMax = Math.min(worldMaxY, maxY);
@@ -138,7 +141,11 @@ public final class Heightfield {
         sMax = Math.min(sMax, maxHeight);
 
         if (sMax > sMin)
-            getCell(x, z).addSpan(sMin, sMax);
+            getCell(x, z).addSpan(sMin, sMax, area);
+    }
+
+    public void addSpan(int x, int z, double worldMinY, double worldMaxY) {
+        addSpan(x, z, worldMinY, worldMaxY, NavigationArea.NULL);
     }
 
     public double getWorldY(int heightIndex) {

@@ -14,8 +14,8 @@ public final class CompactHeightfieldBuilder {
         if (!Double.isFinite(walkableHeight) || walkableHeight <= 0)
             throw new IllegalArgumentException("Walkable height must be finite and positive");
 
-        if (!Double.isFinite(walkableClimb) || walkableClimb <= 0)
-            throw new IllegalArgumentException("Walkable climb must be finite and positive");
+        if (!Double.isFinite(walkableClimb) || walkableClimb < 0)
+            throw new IllegalArgumentException("Walkable climb must be finite and non-negative");
 
         var minHeight = (int) Math.ceil(walkableHeight / heightfield.getCellHeight());
 

@@ -23,14 +23,15 @@ public final class HeightfieldCell {
     }
 
     public ArrayList<Span> getSpans() {
-        return spans;
+        return new ArrayList<>(spans);
     }
 
-    void addSpan(int sMin, int sMax) {
-        var incoming = new Span(sMin, sMax);
+    void addSpan(int sMin, int sMax, NavigationArea area) {
+        var incoming = new Span(sMin, sMax, area);
 
         var mergedMin = incoming.getSMin();
         var mergedMax = incoming.getSMax();
+        var mergedArea = incoming.getArea();
 
         var index = 0;
 
@@ -46,12 +47,18 @@ public final class HeightfieldCell {
             if (current.getSMin() > mergedMax)
                 break;
 
+            if (current.getSMax() > mergedMax) 
+                mergedArea = current.getArea();
+            else if (current.getSMax() == mergedMax)
+                if (!current.getArea().isWalkable())
+                    mergedArea = NavigationArea.NULL;
+
             mergedMin = Math.min(mergedMin, current.getSMin());
             mergedMax = Math.max(mergedMax, current.getSMax());
 
             spans.remove(index);
         }
 
-        spans.add(index, new Span(mergedMin, mergedMax));
+        spans.add(index, new Span(mergedMin, mergedMax, mergedArea));
     }
 }
