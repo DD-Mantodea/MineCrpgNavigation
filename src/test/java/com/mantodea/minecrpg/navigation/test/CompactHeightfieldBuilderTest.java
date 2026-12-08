@@ -6,6 +6,8 @@ import com.mantodea.minecrpg.navigation.core.compact.CompactHeightfield;
 import com.mantodea.minecrpg.navigation.core.compact.CompactHeightfieldBuilder;
 import com.mantodea.minecrpg.navigation.core.compact.CompactSpan;
 import com.mantodea.minecrpg.navigation.core.heightfield.Heightfield;
+import com.mantodea.minecrpg.navigation.core.heightfield.NavigationArea;
+
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -29,8 +31,8 @@ class CompactHeightfieldBuilderTest {
     void shouldGenerateFreeSpaceAboveSolidSpans() {
         Heightfield field = createField(1, 1);
 
-        field.addSpan(0, 0, 0.0, 0.25);
-        field.addSpan(0, 0, 1.5, 1.75);
+        field.addSpan(0, 0, 0.0, 0.25, NavigationArea.WALKABLE);
+        field.addSpan(0, 0, 1.5, 1.75, NavigationArea.WALKABLE);
 
         CompactHeightfield compact =
                 CompactHeightfieldBuilder.build(field, 4, 2);
@@ -51,7 +53,7 @@ class CompactHeightfieldBuilderTest {
     void shouldNotGenerateUnsupportedSpaceBelowFirstSolidSpan() {
         Heightfield field = createField(1, 1);
 
-        field.addSpan(0, 0, 1.0, 1.25);
+        field.addSpan(0, 0, 1.0, 1.25, NavigationArea.WALKABLE);
 
         CompactHeightfield compact =
                 CompactHeightfieldBuilder.build(field, 4, 2);
@@ -90,8 +92,8 @@ class CompactHeightfieldBuilderTest {
     void shouldConnectAdjacentSpans() {
         Heightfield field = createField(2, 1);
 
-        field.addSpan(0, 0, 0.0, 0.25);
-        field.addSpan(1, 0, 0.25, 0.5);
+        field.addSpan(0, 0, 0.0, 0.25, NavigationArea.WALKABLE);
+        field.addSpan(1, 0, 0.25, 0.5, NavigationArea.WALKABLE);
 
         CompactHeightfield compact =
                 CompactHeightfieldBuilder.build(field, 4, 1);
@@ -115,8 +117,8 @@ class CompactHeightfieldBuilderTest {
     void shouldNotConnectWhenClimbLimitIsExceeded() {
         Heightfield field = createField(2, 1);
 
-        field.addSpan(0, 0, 0.0, 0.25);
-        field.addSpan(1, 0, 0.5, 0.75);
+        field.addSpan(0, 0, 0.0, 0.25, NavigationArea.WALKABLE);
+        field.addSpan(1, 0, 0.5, 0.75, NavigationArea.WALKABLE);
 
         CompactHeightfield compact =
                 CompactHeightfieldBuilder.build(field, 4, 1);
@@ -133,11 +135,11 @@ void shouldNotConnectWhenVerticalOverlapIsTooSmall() {
     Heightfield field = createField(2, 1);
 
     // Cell A：自由空间 [1, 8)
-    field.addSpan(0, 0, 0.0, 0.25);
+    field.addSpan(0, 0, 0.0, 0.25, NavigationArea.WALKABLE);
     field.addSpan(0, 0, 2.0, 2.25);
 
     // Cell B：自由空间 [5, 11)
-    field.addSpan(1, 0, 1.0, 1.25);
+    field.addSpan(1, 0, 1.0, 1.25, NavigationArea.WALKABLE);
     field.addSpan(1, 0, 2.75, 3.0);
 
     CompactHeightfield compact =
