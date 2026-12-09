@@ -3,7 +3,6 @@ package com.mantodea.minecrpg.navigation.test;
 
 import com.mantodea.minecrpg.navigation.core.compact.CompactHeightfield;
 import com.mantodea.minecrpg.navigation.core.compact.CompactHeightfieldBuilder;
-import com.mantodea.minecrpg.navigation.core.distance.DistanceField;
 import com.mantodea.minecrpg.navigation.core.distance.DistanceFieldBuilder;
 import com.mantodea.minecrpg.navigation.core.heightfield.Heightfield;
 import com.mantodea.minecrpg.navigation.core.heightfield.NavigationArea;

@@ -38,7 +38,7 @@ public final class RegionSet {
 
         for (var region : regionCopy) {
             if (spanCounts[region.getId()] != region.getSpanCount())
-                throw new IllegalArgumentException("Region span count does not match span mapping");
+                throw new IllegalArgumentException("Span count does not match");
             
             for (var neighborId : region.getNeighborRegionIds()) {
                 if (neighborId > regionCopy.size())

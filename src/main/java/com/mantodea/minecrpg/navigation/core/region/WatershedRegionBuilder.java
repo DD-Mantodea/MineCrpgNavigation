@@ -25,7 +25,7 @@ public final class WatershedRegionBuilder {
             throw new IllegalArgumentException("DistanceField cannot be null");
 
         if (heightfield.getSpanCount() != distanceField.getSpanCount())
-            throw new IllegalArgumentException("Span count does not match distance field");
+            throw new IllegalArgumentException("Span count does not match");
     
         var spanCount = heightfield.getSpanCount();
 
@@ -47,9 +47,12 @@ public final class WatershedRegionBuilder {
 
             var currentBucket = buckets.get(bucketIndex);
 
-            for (var spanIndex : currentBucket)
-                if (regionIds[spanIndex] == UNASSIGNED)
+            for (var spanIndex : currentBucket) {
+                if (regionIds[spanIndex] != UNASSIGNED)
                     continue;
+                
+                pending.add(spanIndex);
+            }
 
             expandRegions(heightfield, regionIds, regionDistances, pending, EXPAND_ITERATIONS);
         
@@ -81,9 +84,6 @@ public final class WatershedRegionBuilder {
 
         for (var spanIndex = 0; spanIndex < distanceField.getSpanCount(); spanIndex++) {
             var distance = distanceField.getDistance(spanIndex);
-
-            if (distance <= 0)
-                continue;
 
             var bucketIndex = Math.min(distance / LEVEL_STEP, maxBucket);
 
@@ -275,7 +275,7 @@ public final class WatershedRegionBuilder {
 
         var neighbors = new ArrayList<ArrayList<Integer>>();
 
-        for (var i = 0; i < maxRegionId; i++) {
+        for (var i = 0; i <= maxRegionId; i++) {
             areas.add(null);
 
             neighbors.add(new ArrayList<>());
