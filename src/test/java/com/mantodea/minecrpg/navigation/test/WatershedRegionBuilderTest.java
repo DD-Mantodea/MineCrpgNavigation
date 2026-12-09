@@ -251,4 +251,98 @@ class WatershedRegionBuilderTest {
         for (var i = 0; i < compactHeightfield.getSpanCount(); i++)
             assertTrue(regionSet.getRegionId(i) > 0);
     }
+
+    @Test
+    void shouldCreateSeparateRegionsForThreeBasinsConnectedByMultipleCorridors() {
+        var heightfield = createField(31, 17);
+
+        for (var z = 0; z < 17; z++) {
+            for (var x = 0; x < 31; x++) {
+                var inFirstBasin = x <= 6;
+                var inSecondBasin = x >= 12 && x <= 18;
+                var inThirdBasin = x >= 24;
+
+                var inFirstCorridor = z == 4 && x >= 7 && x <= 11;
+                var inSecondCorridor = z == 12 && x >= 19 && x <= 23;
+
+                if (inFirstBasin || inSecondBasin || inThirdBasin
+                        || inFirstCorridor || inSecondCorridor)
+                    heightfield.addSpan(x, z, 0.0, 0.25, NavigationArea.WALKABLE);
+            }
+        }
+
+        var compact = CompactHeightfieldBuilder.build(heightfield, 4, 0);
+        var regions = build(compact);
+
+        assertEquals(compact.getSpanCount(), regions.getSpanCount());
+        assertEquals(3, regions.getRegionCount());
+
+        for (var i = 0; i < compact.getSpanCount(); i++)
+            assertTrue(regions.getRegionId(i) > 0);
+    }
+
+    @Test
+    void shouldProduceStableRegionPartitionForRepeatedBuilds() {
+        var heightfield = createField(31, 17);
+
+        for (var z = 0; z < 17; z++) {
+            for (var x = 0; x < 31; x++) {
+                var inFirstBasin = x <= 6;
+                var inSecondBasin = x >= 12 && x <= 18;
+                var inThirdBasin = x >= 24;
+                var inCorridor = z == 4 || z == 12;
+
+                if (inFirstBasin || inSecondBasin || inThirdBasin || inCorridor)
+                    heightfield.addSpan(x, z, 0.0, 0.25, NavigationArea.WALKABLE);
+            }
+        }
+
+        var compact = CompactHeightfieldBuilder.build(heightfield, 4, 0);
+
+        var first = build(compact);
+        var second = build(compact);
+
+        assertArrayEquals(
+            first.getSpanRegionIds(),
+            second.getSpanRegionIds()
+        );
+
+        assertEquals(first.getRegionCount(), second.getRegionCount());
+
+        for (var regionId = 1; regionId <= first.getRegionCount(); regionId++) {
+            assertEquals(
+                first.getRegion(regionId).getSpanCount(),
+                second.getRegion(regionId).getSpanCount()
+            );
+
+            assertEquals(
+                first.getRegion(regionId).getNeighborRegionIds(),
+                second.getRegion(regionId).getNeighborRegionIds()
+            );
+        }
+    }
+
+    @Test
+    void shouldKeepOverlappingLayersSeparatedWithNullAreaBarrier() {
+        var heightfield = createField(17, 17);
+
+        for (var z = 0; z < 17; z++) {
+            for (var x = 0; x < 17; x++) {
+                if (x == 8)
+                    continue;
+
+                heightfield.addSpan(x, z, 0.0, 0.25, NavigationArea.WALKABLE);
+                heightfield.addSpan(x, z, 6.0, 6.25, NavigationArea.WALKABLE);
+            }
+        }
+
+        var compact = CompactHeightfieldBuilder.build(heightfield, 4, 0);
+        var regions = build(compact);
+
+        assertEquals(compact.getSpanCount(), regions.getSpanCount());
+        assertEquals(4, regions.getRegionCount());
+
+        for (var region : regions.getRegions())
+            assertEquals(8 * 17, region.getSpanCount());
+    }
 }
