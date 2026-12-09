@@ -65,7 +65,7 @@ class WatershedRegionBuilderTest {
     }
 
     @Test
-    void shouldKeepDisconnectedSurfacesInSeparateRegions() {
+    void shouldLeaveSurfacesUnassignedWhenMaximumDistanceIsZero() {
         var heightfield = createField(5, 1);
 
         heightfield.addSpan(0, 0, 0.0, 0.25, NavigationArea.WALKABLE);
@@ -75,21 +75,14 @@ class WatershedRegionBuilderTest {
         heightfield.addSpan(4, 0, 0.0, 0.25, NavigationArea.WALKABLE);
 
         var compact = CompactHeightfieldBuilder.build(heightfield, 4, 0);
-        var regions = build(compact);
+        var distanceField = DistanceFieldBuilder.build(compact);
+        var regions = WatershedRegionBuilder.build(compact, distanceField);
 
-        assertEquals(2, regions.getRegionCount());
+        assertEquals(0, distanceField.getMaxDistance());
+        assertEquals(0, regions.getRegionCount());
 
-        var firstRegion = regions.getRegionId(
-            compact.getCell(0, 0).getIndex()
-        );
-
-        var secondRegion = regions.getRegionId(
-            compact.getCell(3, 0).getIndex()
-        );
-
-        assertNotEquals(firstRegion, secondRegion);
-        assertEquals(2, regions.getRegion(firstRegion).getSpanCount());
-        assertEquals(2, regions.getRegion(secondRegion).getSpanCount());
+        for (var spanIndex = 0; spanIndex < compact.getSpanCount(); spanIndex++)
+            assertEquals(0, regions.getRegionId(spanIndex));
     }
 
     @Test
@@ -139,5 +132,123 @@ class WatershedRegionBuilderTest {
                 );
             }
         }
+    }
+
+    @Test
+    void shouldCreateSingleRegionForLargeFlatSurface() {
+        var heightfield = createFlatField(41);
+        var regionSet = build(heightfield);
+
+        assertEquals(heightfield.getSpanCount(), regionSet.getSpanCount());
+        assertEquals(1, regionSet.getRegionCount());
+
+        for (var i = 0; i < heightfield.getSpanCount(); i++)
+            assertTrue(regionSet.getRegionId(i) > 0);
+    }
+    
+    @Test
+    void shouldCreateSeparateRegionsForTwoBasinsConnectedByNarrowCorridor() {
+        var heightfield = new Heightfield(0.0, 0.0, 17, 9, 0.0, 8.0, 1.0, 0.25);
+
+        for (var z = 0; z < 9; z++) {
+            for (var x = 0; x < 17; x++) {
+                if (x <= 6 || x >= 10 || z == 4)
+                    heightfield.addSpan(x, z, 0.0, 0.25, NavigationArea.WALKABLE);
+            }
+        }
+
+        var compactHeightfield = CompactHeightfieldBuilder.build(heightfield, 4, 0);
+        var regionSet = build(compactHeightfield);
+
+        assertEquals(2, regionSet.getRegionCount());
+        assertEquals(compactHeightfield.getSpanCount(), regionSet.getSpanCount());
+
+        for (var i = 0; i < compactHeightfield.getSpanCount(); i++)
+            assertTrue(regionSet.getRegionId(i) > 0);
+    }
+
+    @Test
+    void shouldNotMergeRegionsAcrossNullAreaBarrier() {
+        var heightfield = new Heightfield(0.0, 0.0, 17, 9, 0.0, 8.0, 1.0, 0.25);
+
+        for (var z = 0; z < 9; z++) {
+            for (var x = 0; x < 17; x++) {
+                if (x != 8)
+                    heightfield.addSpan(x, z, 0.0, 0.25, NavigationArea.WALKABLE);
+            }
+        }
+
+        var compactHeightfield = CompactHeightfieldBuilder.build(heightfield, 4, 0);
+        var regionSet = build(compactHeightfield);
+
+        assertEquals(2, regionSet.getRegionCount());
+
+        for (var i = 0; i < compactHeightfield.getSpanCount(); i++)
+            assertTrue(regionSet.getRegionId(i) > 0);
+    }
+
+    @Test
+    void shouldKeepRegionAdjacencySymmetricAfterWatershed() {
+        var heightfield = new Heightfield(0.0, 0.0, 17, 9, 0.0, 8.0, 1.0, 0.25);
+
+        for (var z = 0; z < 9; z++) {
+            for (var x = 0; x < 17; x++) {
+                if (x <= 6 || x >= 10 || z == 4)
+                    heightfield.addSpan(x, z, 0.0, 0.25, NavigationArea.WALKABLE);
+            }
+        }
+
+        var regionSet = build(CompactHeightfieldBuilder.build(heightfield, 4, 0));
+
+        assertEquals(2, regionSet.getRegionCount());
+
+        for (var region : regionSet.getRegions()) {
+            for (var neighborId : region.getNeighborRegionIds()) {
+                assertTrue(regionSet.getRegion(neighborId).isAdjacentTo(region.getId()));
+            }
+        }
+    }
+
+    @Test
+    void shouldCreateSeparateRegionsForOverlappingWalkableLayers() {
+        var heightfield = new Heightfield(0.0, 0.0, 9, 9, 0.0, 12.0, 1.0, 0.25);
+
+        for (var z = 0; z < 9; z++) {
+            for (var x = 0; x < 9; x++) {
+                heightfield.addSpan(x, z, 0.0, 0.25, NavigationArea.WALKABLE);
+                heightfield.addSpan(x, z, 6.0, 6.25, NavigationArea.WALKABLE);
+            }
+        }
+
+        var compactHeightfield = CompactHeightfieldBuilder.build(heightfield, 4, 0);
+        var regionSet = build(compactHeightfield);
+
+        assertEquals(162, compactHeightfield.getSpanCount());
+        assertEquals(162, regionSet.getSpanCount());
+        assertEquals(2, regionSet.getRegionCount());
+
+        for (var region : regionSet.getRegions())
+            assertEquals(81, region.getSpanCount());
+    }
+
+    @Test
+    void shouldCreateSeparateRegionsForThreeBasinsConnectedByCorridors() {
+        var heightfield = new Heightfield(0.0, 0.0, 31, 9, 0.0, 8.0, 1.0, 0.25);
+
+        for (var z = 0; z < 9; z++) {
+            for (var x = 0; x < 31; x++) {
+                if (x <= 6 || x >= 24 || (x >= 12 && x <= 18) || z == 4)
+                    heightfield.addSpan(x, z, 0.0, 0.25, NavigationArea.WALKABLE);
+            }
+        }
+
+        var compactHeightfield = CompactHeightfieldBuilder.build(heightfield, 4, 0);
+        var regionSet = build(compactHeightfield);
+
+        assertEquals(compactHeightfield.getSpanCount(), regionSet.getSpanCount());
+        assertEquals(3, regionSet.getRegionCount());
+
+        for (var i = 0; i < compactHeightfield.getSpanCount(); i++)
+            assertTrue(regionSet.getRegionId(i) > 0);
     }
 }

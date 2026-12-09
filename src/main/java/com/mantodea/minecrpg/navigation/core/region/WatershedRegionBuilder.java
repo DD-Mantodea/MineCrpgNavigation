@@ -67,7 +67,7 @@ public final class WatershedRegionBuilder {
             if (stackIndex == 0)
                 sortCellsByLevel(level, heightfield, distanceField, regionIds, levelStacks);
             else
-                appendStacks(levelStacks.get(stackIndex - 1), stack, regionIds);
+                appendStacks(levelStacks.get(stackIndex - 1), currentStack, regionIds);
 
             expandRegions(EXPAND_ITERATIONS, level, heightfield, distanceField, regionIds, regionDistances, currentStack, false);
             
@@ -78,17 +78,6 @@ public final class WatershedRegionBuilder {
                 if (floodRegion(heightfield, distanceField, regionIds, regionDistances, spanIndex, nextRegionId, level, stack))
                     nextRegionId++;
             }
-        }
-
-        for (var spanIndex = 0; spanIndex < spanCount; spanIndex++) {
-            if (regionIds[spanIndex] != UNASSIGNED)
-                continue;
-
-            if (heightfield.getSpan(spanIndex).getArea() == NavigationArea.NULL)
-                continue;
-
-            if (floodRegion(heightfield, distanceField, regionIds, regionDistances, spanIndex, nextRegionId, 0, stack))
-                nextRegionId++;
         }
 
         expandRegions(EXPAND_ITERATIONS * 8, 0, heightfield, distanceField, regionIds, regionDistances, stack, true);
