@@ -3,13 +3,11 @@ package com.mantodea.minecrpg.navigation.test;
 
 import com.mantodea.minecrpg.navigation.core.compact.CompactHeightfield;
 import com.mantodea.minecrpg.navigation.core.compact.CompactHeightfieldBuilder;
-import com.mantodea.minecrpg.navigation.core.distance.DistanceFieldBuilder;
 import com.mantodea.minecrpg.navigation.core.heightfield.Heightfield;
 import com.mantodea.minecrpg.navigation.core.heightfield.NavigationArea;
 import com.mantodea.minecrpg.navigation.core.region.Region;
 import com.mantodea.minecrpg.navigation.core.region.RegionFilter;
 import com.mantodea.minecrpg.navigation.core.region.RegionSet;
-import com.mantodea.minecrpg.navigation.core.region.WatershedRegionBuilder;
 
 import org.junit.jupiter.api.Test;
 

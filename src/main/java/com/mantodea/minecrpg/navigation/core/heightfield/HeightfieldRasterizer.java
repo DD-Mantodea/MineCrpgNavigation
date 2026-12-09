@@ -6,9 +6,12 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 public final class HeightfieldRasterizer {
     private HeightfieldRasterizer() {}
 
-    public static void rasterize(AABB aabb, Heightfield heightfield, NavigationArea area) {
+    public static void rasterize(AABB aabb, Heightfield heightfield, NavigationArea area, int flagMergeThreshold) {
         if (aabb == null || heightfield == null || area == null)
             throw new IllegalArgumentException("Arugments must be non-null");
+
+        if (flagMergeThreshold < 0)
+            throw new IllegalArgumentException("FlagMergeThreshold must be non-negative");
 
         if (!isValidAABB(aabb))
             return;
@@ -39,19 +42,30 @@ public final class HeightfieldRasterizer {
 
         for (var z = minCellZ; z < maxCellZ; z++)
             for (var x = minCellX; x < maxCellX; x++)
-                heightfield.addSpan(x, z, aabb.minY, aabb.maxY, area);
+                heightfield.addSpan(x, z, aabb.minY, aabb.maxY, area, flagMergeThreshold);
+    }
+
+    public static void rasterize(AABB aabb, Heightfield heightfield, NavigationArea area) {
+        rasterize(aabb, heightfield, area, 0);
     }
 
     public static void rasterize(AABB aabb, Heightfield heightfield) {
         rasterize(aabb, heightfield, NavigationArea.NULL);
     }
 
-    public static void rasterize(VoxelShape shape, double offsetX, double offsetY, double offsetZ, Heightfield heightfield, NavigationArea area) {
-        if (shape == null || heightfield == null)
+    public static void rasterize(VoxelShape shape, double offsetX, double offsetY, double offsetZ, Heightfield heightfield, NavigationArea area, int flagMergeThreshold) {
+        if (shape == null || heightfield == null || area == null)
             throw new IllegalArgumentException("Arugments must be non-null");
 
+        if (flagMergeThreshold < 0)
+            throw new IllegalArgumentException("FlagMergeThreshold must be a non-negative integer");
+
         for (var aabb : shape.toAabbs())
-            rasterize(aabb.move(offsetX, offsetY, offsetZ), heightfield, area);
+            rasterize(aabb.move(offsetX, offsetY, offsetZ), heightfield, area, flagMergeThreshold);
+    }
+
+    public static void rasterize(VoxelShape shape, double offsetX, double offsetY, double offsetZ, Heightfield heightfield, NavigationArea area) {
+        rasterize(shape, offsetX, offsetY, offsetZ, heightfield, area, 0);
     }
 
     public static void rasterize(VoxelShape shape, double offsetX, double offsetY, double offsetZ, Heightfield heightfield) {
@@ -69,9 +83,9 @@ public final class HeightfieldRasterizer {
         && Double.isFinite(aabb.maxX)
         && Double.isFinite(aabb.maxY)
         && Double.isFinite(aabb.maxZ)
-        && aabb.maxX >= aabb.minX
-        && aabb.maxY >= aabb.minY
-        && aabb.maxZ >= aabb.minZ;
+        && aabb.maxX > aabb.minX
+        && aabb.maxY > aabb.minY
+        && aabb.maxZ > aabb.minZ;
     }
 
     private static int floorToInt(double value) {

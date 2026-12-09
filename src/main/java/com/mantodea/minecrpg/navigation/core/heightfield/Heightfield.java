@@ -113,7 +113,7 @@ public final class Heightfield {
         return getCell(x, z);
     }
 
-    public void addSpan(int x, int z, double worldMinY, double worldMaxY, NavigationArea area) {
+    public void addSpan(int x, int z, double worldMinY, double worldMaxY, NavigationArea area, int flagMergeThreshold) {
         if (!Double.isFinite(worldMinY) || !Double.isFinite(worldMaxY))
             throw new IllegalArgumentException("Invalid span bounds");
 
@@ -125,6 +125,9 @@ public final class Heightfield {
 
         if (area == null)
             throw new IllegalArgumentException("Area cannot be null");
+
+        if (flagMergeThreshold < 0)
+            throw new IllegalArgumentException("FlagMergeThreshold must be non-negative");
 
         var clippedMin = Math.max(worldMinY, minY);
         var clippedMax = Math.min(worldMaxY, maxY);
@@ -141,7 +144,11 @@ public final class Heightfield {
         sMax = Math.min(sMax, maxHeight);
 
         if (sMax > sMin)
-            getCell(x, z).addSpan(sMin, sMax, area);
+            getCell(x, z).addSpan(sMin, sMax, area, flagMergeThreshold);
+    }
+
+    public void addSpan(int x, int z, double worldMinY, double worldMaxY, NavigationArea area) {
+        addSpan(x, z, worldMinY, worldMaxY, area, 0);
     }
 
     public void addSpan(int x, int z, double worldMinY, double worldMaxY) {

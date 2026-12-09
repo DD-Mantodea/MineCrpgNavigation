@@ -99,6 +99,42 @@ class HeightfieldRasterizerTest {
         assertEquals(12, spans.get(1).getSMax());
     }
 
+    @Test
+    void shouldIgnoreZeroWidthAabb() {
+        Heightfield field = createField();
+
+        HeightfieldRasterizer.rasterize(
+            new AABB(0.5, 0, 0, 0.5, 1, 1),
+            field
+        );
+
+        assertEquals(0, spanCount(field, 0, 0));
+    }
+
+    @Test
+    void shouldIgnoreZeroHeightAabb() {
+        Heightfield field = createField();
+
+        HeightfieldRasterizer.rasterize(
+            new AABB(0, 1, 0, 1, 1, 1),
+            field
+        );
+
+        assertEquals(0, spanCount(field, 0, 0));
+    }
+
+    @Test
+    void shouldIgnoreZeroDepthAabb() {
+        Heightfield field = createField();
+
+        HeightfieldRasterizer.rasterize(
+            new AABB(0, 0, 0.5, 1, 1, 0.5),
+            field
+        );
+
+        assertEquals(0, spanCount(field, 0, 0));
+    }
+
     private static int spanCount(Heightfield field, int x, int z) {
         return field.getCell(x, z).getSpans().size();
     }

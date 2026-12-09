@@ -26,12 +26,15 @@ public final class HeightfieldCell {
         return new ArrayList<>(spans);
     }
 
-    void addSpan(int sMin, int sMax, NavigationArea area) {
-        var incoming = new Span(sMin, sMax, area);
+    void addSpan(int sMin, int sMax, NavigationArea area, int flagMergeThreshold) {
+        if (flagMergeThreshold < 0)
+            throw new IllegalArgumentException("FlagMergeThreshold must be non-negative");
 
-        var mergedMin = incoming.getSMin();
-        var mergedMax = incoming.getSMax();
-        var mergedArea = incoming.getArea();
+        var mergedMin = sMin;
+
+        var mergedMax = sMax;
+
+        var mergedArea = area;
 
         var index = 0;
 
@@ -47,14 +50,20 @@ public final class HeightfieldCell {
             if (current.getSMin() > mergedMax)
                 break;
 
-            if (current.getSMax() > mergedMax) 
-                mergedArea = current.getArea();
-            else if (current.getSMax() == mergedMax)
-                if (!current.getArea().isWalkable())
-                    mergedArea = NavigationArea.NULL;
+            var previousTop = mergedMax;
+
+            var currentTop = current.getSMax();
 
             mergedMin = Math.min(mergedMin, current.getSMin());
-            mergedMax = Math.max(mergedMax, current.getSMax());
+            
+            mergedMax = Math.max(mergedMax, currentTop);
+            
+            if (Math.abs((long) mergedMax - currentTop) <= flagMergeThreshold) {
+                if (previousTop == currentTop && (mergedArea == NavigationArea.NULL || current.getArea() == NavigationArea.NULL))
+                    mergedArea = NavigationArea.NULL;
+                else if (mergedArea.getId() < current.getArea().getId())
+                    mergedArea = current.getArea();
+            }
 
             spans.remove(index);
         }
