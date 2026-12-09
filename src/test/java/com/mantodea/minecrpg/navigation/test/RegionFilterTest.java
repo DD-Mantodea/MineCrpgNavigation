@@ -145,12 +145,9 @@ class RegionFilterTest {
     }
 
     @Test
-    void shouldMergeSmallRegionIntoLargestAdjacentRegion() {
+    void shouldMergeSmallRegionIntoFirstSmallestAdjacentRegion() {
         var compact = createFlatField(5, 1);
 
-        // Region 1: 2 spans
-        // Region 2: 1 span
-        // Region 3: 2 spans
         var regions = createRegionSet(
             compact,
             new int[]{1, 1, 2, 3, 3}
@@ -160,7 +157,6 @@ class RegionFilterTest {
 
         assertEquals(2, result.getRegionCount());
 
-        // Region 2 与 Region 1、3 大小相同，按 ID 较小者合并。
         assertEquals(1, result.getRegionId(2));
 
         assertEquals(3, result.getRegion(1).getSpanCount());
@@ -325,5 +321,65 @@ class RegionFilterTest {
             IllegalArgumentException.class,
             () -> RegionFilter.filter(compact, regions, 0, -1)
         );
+    }
+
+    @Test
+    void shouldMergeSmallRegionIntoSmallestAdjacentRegion() {
+        var compact = createFlatField(7, 1);
+
+        var regions = createRegionSet(
+            compact,
+            new int[]{1, 1, 1, 1, 2, 3, 3}
+        );
+
+        var result = RegionFilter.filter(compact, regions, 0, 2);
+
+        assertEquals(2, result.getRegionCount());
+
+        for (var i = 0; i < 4; i++)
+            assertEquals(1, result.getRegionId(i));
+
+        for (var i = 4; i < 7; i++)
+            assertEquals(2, result.getRegionId(i));
+
+        assertEquals(4, result.getRegion(1).getSpanCount());
+        assertEquals(3, result.getRegion(2).getSpanCount());
+    }
+
+    @Test
+    void shouldRemoveConnectedComponentSmallerThanMinimumSize() {
+        var compact = createFlatField(2, 1);
+
+        var regions = createRegionSet(
+            compact,
+            new int[]{1, 2}
+        );
+
+        var result = RegionFilter.filter(compact, regions, 3, 0);
+
+        assertEquals(0, result.getRegionCount());
+
+        assertEquals(0, result.getRegionId(0));
+        assertEquals(0, result.getRegionId(1));
+    }
+
+    @Test
+    void shouldRenumberRegionAfterMergingIntoHigherId() {
+        var compact = createFlatField(3, 1);
+
+        var regions = createRegionSet(
+            compact,
+            new int[]{1, 2, 2}
+        );
+
+        var result = RegionFilter.filter(compact, regions, 0, 1);
+
+        assertEquals(1, result.getRegionCount());
+
+        for (var i = 0; i < 3; i++)
+            assertEquals(1, result.getRegionId(i));
+
+        assertEquals(3, result.getRegion(1).getSpanCount());
+        assertEquals(NavigationArea.WALKABLE, result.getRegion(1).getArea());
     }
 }

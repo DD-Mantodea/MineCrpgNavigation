@@ -3,19 +3,11 @@ package com.mantodea.minecrpg.navigation.core.region;
 import java.util.ArrayList;
 
 import com.mantodea.minecrpg.navigation.core.compact.CompactDirection;
-import com.mantodea.minecrpg.navigation.core.region.Region;
 import com.mantodea.minecrpg.navigation.core.compact.CompactHeightfield;
 import com.mantodea.minecrpg.navigation.core.heightfield.NavigationArea;
 
 public final class RegionFilter {
     private static final int UNASSIGNED = 0;
-
-    private static final int[] DIRECTIONS = {
-        CompactDirection.WEST.ordinal(),
-        CompactDirection.SOUTH.ordinal(),
-        CompactDirection.EAST.ordinal(),
-        CompactDirection.NORTH.ordinal()
-    };
     
     private RegionFilter() {}
     
@@ -38,11 +30,6 @@ public final class RegionFilter {
 
         if (regionCount == 0)
             return regionSet;
-
-        var areas = new ArrayList<NavigationArea>();
-
-        for (var regionId = 1; regionId <= regionCount; regionId++) 
-            areas.add(regionSet.getRegion(regionId).getArea());
 
         var regions = buildRegions(heightfield, regionIds, regionCount);
 
@@ -420,8 +407,18 @@ public final class RegionFilter {
     private static ArrayList<NavigationArea> getAreas(RegionData[] regions) {
         var areas = new ArrayList<NavigationArea>();
 
-        for (var i = 1; i < regions.length; i++)
-            areas.add(regions[i].area);
+        var mapped = new boolean[regions.length];
+
+        for (var i = 1; i < regions.length; i++) {
+            var rootId = regions[i].id;
+
+            if (rootId == UNASSIGNED || mapped[rootId])
+                continue;
+
+            mapped[rootId] = true;
+
+            areas.add(regions[rootId].area);
+        }
 
         return areas;
     }
