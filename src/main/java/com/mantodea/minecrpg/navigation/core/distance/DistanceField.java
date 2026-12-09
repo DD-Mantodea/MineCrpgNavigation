@@ -12,7 +12,7 @@ public final class DistanceField {
         if (maxDistance < 0)
             throw new IllegalArgumentException("Max distance must be non-negative");
 
-        this.distances = distances;
+        this.distances = distances.clone();
         this.maxDistance = maxDistance;
     }
 

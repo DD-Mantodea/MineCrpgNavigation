@@ -93,6 +93,27 @@ public final class DistanceFieldBuilder {
                 }
             }
         }
+
+        for (var z = heightfield.getDepth() - 1; z >= 0; z--) {
+            for (var x = heightfield.getWidth() - 1; x >= 0; x--) {
+                var cell = heightfield.getCell(x, z);
+
+                for (var i = 0; i < cell.getCount(); i++) {
+                    var spanIndex = cell.getIndex() + i;
+
+                    if (!heightfield.getSpan(spanIndex).getArea().isWalkable())
+                        continue;
+
+                    relax(heightfield, distances, spanIndex, CompactDirection.EAST, CARDINAL_COST);
+
+                    relax(heightfield, distances, spanIndex, CompactDirection.SOUTH, CARDINAL_COST);
+
+                    relaxDiagonal(heightfield, distances, spanIndex, CompactDirection.EAST, CompactDirection.SOUTH, DIAGONAL_COST);
+
+                    relaxDiagonal(heightfield, distances, spanIndex, CompactDirection.SOUTH, CompactDirection.WEST, DIAGONAL_COST);
+                }
+            }
+        }
     }
 
     private static void relax(CompactHeightfield heightfield, int[] distances, int spanIndex, CompactDirection direction, int cost) {
