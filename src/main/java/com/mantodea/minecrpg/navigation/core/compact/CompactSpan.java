@@ -11,7 +11,7 @@ public final class CompactSpan {
 
     private final int[] connections = {-1, -1, -1, -1};
 
-    private final NavigationArea area;
+    private NavigationArea area;
 
     public CompactSpan(int y, int height, NavigationArea area) {
         if (y < 0)
@@ -42,6 +42,13 @@ public final class CompactSpan {
 
     public NavigationArea getArea() {
         return area;
+    }
+
+    void setArea(NavigationArea area) {
+        if (area == null)
+            throw new IllegalArgumentException("Area must be non-null");
+
+        this.area = area;
     }
 
     void setConnection(CompactDirection direction, int spanIndex) {

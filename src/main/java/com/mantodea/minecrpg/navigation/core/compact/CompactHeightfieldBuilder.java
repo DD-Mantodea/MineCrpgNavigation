@@ -3,8 +3,11 @@ package com.mantodea.minecrpg.navigation.core.compact;
 import java.util.ArrayList;
 
 import com.mantodea.minecrpg.navigation.core.heightfield.Heightfield;
+import com.mantodea.minecrpg.navigation.core.heightfield.NavigationArea;
 
 public final class CompactHeightfieldBuilder {
+    private static final int SPAN_MAX_HEIGHT = (1 << 20) - 1;
+
     private CompactHeightfieldBuilder() {}
 
     public static CompactHeightfield build(Heightfield heightfield, int walkableHeight, int walkableClimb) {
@@ -17,13 +20,11 @@ public final class CompactHeightfieldBuilder {
         if (walkableClimb < 0)
             throw new IllegalArgumentException("Walkable climb must be non-negative");
 
-        var maxHeight = (int) Math.ceil((heightfield.getMaxY() - heightfield.getMinY()) / heightfield.getCellHeight());
-
         var cells = new ArrayList<CompactCell>();
 
         var spans = new ArrayList<CompactSpan>();
 
-        buildFreeSpaces(heightfield, maxHeight, walkableHeight, cells, spans);
+        buildFreeSpaces(heightfield, walkableHeight, cells, spans);
 
         buildConnections(heightfield.getWidth(), heightfield.getDepth(), walkableHeight, walkableClimb, cells, spans);
 
@@ -31,6 +32,8 @@ public final class CompactHeightfieldBuilder {
             heightfield.getOriginX(), 
             heightfield.getOriginZ(), 
             heightfield.getMinY(),
+            walkableHeight,
+            walkableClimb,
             heightfield.getWidth(), 
             heightfield.getDepth(), 
             heightfield.getCellSize(),
@@ -40,7 +43,7 @@ public final class CompactHeightfieldBuilder {
         );
     }
 
-    private static void buildFreeSpaces(Heightfield heightfield, int maxHeight, int walkableHeight, ArrayList<CompactCell> cells, ArrayList<CompactSpan> spans) {
+    private static void buildFreeSpaces(Heightfield heightfield, int walkableHeight, ArrayList<CompactCell> cells, ArrayList<CompactSpan> spans) {
         for (var z = 0; z < heightfield.getDepth(); z++) {
             for (var x = 0; x < heightfield.getWidth(); x++) {
                 var cellStart = spans.size();
@@ -56,11 +59,11 @@ public final class CompactHeightfieldBuilder {
 
                     var freeMax = i + 1 < solidSpans.size() 
                         ? solidSpans.get(i + 1).getSMin()
-                        : maxHeight;
+                        : SPAN_MAX_HEIGHT;
 
                     var freeHeight = freeMax - freeMin;
 
-                    if (!solid.getArea().isWalkable())
+                    if (solid.getArea() == NavigationArea.NULL)
                         continue;
 
                     if (freeHeight < walkableHeight)

@@ -46,7 +46,7 @@ class CompactHeightfieldBuilderTest {
         assertEquals(5, first.getHeight());
 
         assertEquals(7, second.getY());
-        assertEquals(9, second.getHeight());
+        assertEquals((1 << 20) - 1 - 7, second.getHeight());
     }
 
     @Test
@@ -131,24 +131,57 @@ class CompactHeightfieldBuilderTest {
     }
 
     @Test
-void shouldNotConnectWhenVerticalOverlapIsTooSmall() {
-    Heightfield field = createField(2, 1);
+    void shouldNotConnectWhenVerticalOverlapIsTooSmall() {
+        Heightfield field = createField(2, 1);
 
-    // Cell A：自由空间 [1, 8)
-    field.addSpan(0, 0, 0.0, 0.25, NavigationArea.WALKABLE);
-    field.addSpan(0, 0, 2.0, 2.25);
+        // Cell A：自由空间 [1, 8)
+        field.addSpan(0, 0, 0.0, 0.25, NavigationArea.WALKABLE);
+        field.addSpan(0, 0, 2.0, 2.25);
 
-    // Cell B：自由空间 [5, 11)
-    field.addSpan(1, 0, 1.0, 1.25, NavigationArea.WALKABLE);
-    field.addSpan(1, 0, 2.75, 3.0);
+        // Cell B：自由空间 [5, 11)
+        field.addSpan(1, 0, 1.0, 1.25, NavigationArea.WALKABLE);
+        field.addSpan(1, 0, 2.75, 3.0);
 
-    CompactHeightfield compact =
-            CompactHeightfieldBuilder.build(field, 4, 4);
+        CompactHeightfield compact =
+                CompactHeightfieldBuilder.build(field, 4, 4);
 
-    CompactSpan spanA = compact.getSpans(0, 0).get(0);
-    CompactSpan spanB = compact.getSpans(1, 0).get(0);
+        CompactSpan spanA = compact.getSpans(0, 0).get(0);
+        CompactSpan spanB = compact.getSpans(1, 0).get(0);
 
-    assertFalse(spanA.hasConnection(CompactDirection.EAST));
-    assertFalse(spanB.hasConnection(CompactDirection.WEST));
-}
+        assertFalse(spanA.hasConnection(CompactDirection.EAST));
+        assertFalse(spanB.hasConnection(CompactDirection.WEST));
+    }
+
+    @Test
+    void shouldTreatSpaceAboveLastSolidSpanAsOpen() {
+        Heightfield field = new Heightfield(
+            0, 0,
+            1, 1,
+            0, 1,
+            1, 0.25
+        );
+
+        field.addSpan(0, 0, 0, 0.25, NavigationArea.WALKABLE);
+
+        CompactHeightfield compact =
+            CompactHeightfieldBuilder.build(field, 8, 2);
+
+        assertEquals(1, compact.getSpanCount());
+
+        CompactSpan span = compact.getSpan(0);
+
+        assertEquals(1, span.getY());
+        assertEquals((1 << 20) - 2, span.getHeight());
+    }
+
+    @Test
+    void shouldPreserveWalkableParameters() {
+        Heightfield field = createField(1, 1);
+
+        CompactHeightfield compact =
+            CompactHeightfieldBuilder.build(field, 8, 3);
+
+        assertEquals(8, compact.getWalkableHeight());
+        assertEquals(3, compact.getWalkableClimb());
+    }
 }
