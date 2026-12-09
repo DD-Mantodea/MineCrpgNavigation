@@ -1,7 +1,6 @@
 package com.mantodea.minecrpg.navigation.core.region;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 
 import com.mantodea.minecrpg.navigation.core.compact.CompactDirection;
 import com.mantodea.minecrpg.navigation.core.compact.CompactHeightfield;
@@ -14,6 +13,15 @@ public final class WatershedRegionBuilder {
     private static final int EXPAND_ITERATIONS = 8;
 
     private static final int UNASSIGNED = 0;
+
+    private static final int STACK_COUNT = 8;
+
+    private static final CompactDirection[] DIRECTIONS = {
+        CompactDirection.WEST,
+        CompactDirection.SOUTH,
+        CompactDirection.EAST,
+        CompactDirection.NORTH
+    };
 
     private WatershedRegionBuilder() {}
 
@@ -36,144 +44,208 @@ public final class WatershedRegionBuilder {
         if (spanCount == 0)
             return new RegionSet(regionIds, new ArrayList<>());
 
-        var buckets = createLevelBuckets(distanceField);
+        var levelStacks = new ArrayList<ArrayList<Integer>>();
 
-        var pending = new ArrayList<Integer>();
+        for (var i = 0; i < STACK_COUNT; i++)
+            levelStacks.add(new ArrayList<>());
+
+        var stack = new ArrayList<Integer>();
 
         var nextRegionId = 1;
 
-        for (var bucketIndex = buckets.size() - 1; bucketIndex >= 0; bucketIndex--) {
-            var currentLevel = bucketIndex * LEVEL_STEP;
+        var level = (distanceField.getMaxDistance() + 1) & ~1;
 
-            var currentBucket = buckets.get(bucketIndex);
+        var stackIndex = -1;
 
-            for (var spanIndex : currentBucket) {
-                if (regionIds[spanIndex] != UNASSIGNED)
+        while (level > 0) {
+            level = level >= LEVEL_STEP ? level - LEVEL_STEP : 0;
+
+            stackIndex = (stackIndex + 1) & (STACK_COUNT - 1);
+
+            var currentStack = levelStacks.get(stackIndex);
+
+            if (stackIndex == 0)
+                sortCellsByLevel(level, heightfield, distanceField, regionIds, levelStacks);
+            else
+                appendStacks(levelStacks.get(stackIndex - 1), stack, regionIds);
+
+            expandRegions(EXPAND_ITERATIONS, level, heightfield, distanceField, regionIds, regionDistances, currentStack, false);
+            
+            for (var spanIndex : currentStack) {
+                if (spanIndex < 0 || regionIds[spanIndex] != UNASSIGNED)
                     continue;
-                
-                pending.add(spanIndex);
-            }
 
-            expandRegions(heightfield, regionIds, regionDistances, pending, EXPAND_ITERATIONS);
-        
-            var floodThreshold = Math.max(0, currentLevel - LEVEL_STEP);
-
-            for (var spanIndex : currentBucket) {
-                if (regionIds[spanIndex] != UNASSIGNED)
-                    continue;
-
-                if (floodRegion(heightfield, distanceField, regionIds, regionDistances, spanIndex, nextRegionId, floodThreshold))
+                if (floodRegion(heightfield, distanceField, regionIds, regionDistances, spanIndex, nextRegionId, level, stack))
                     nextRegionId++;
             }
-
-            removeAssignedSpans(pending, regionIds);
         }
 
-        expandRegions(heightfield, regionIds, regionDistances, pending, EXPAND_ITERATIONS * 8);
+        for (var spanIndex = 0; spanIndex < spanCount; spanIndex++) {
+            if (regionIds[spanIndex] != UNASSIGNED)
+                continue;
 
+            if (heightfield.getSpan(spanIndex).getArea() == NavigationArea.NULL)
+                continue;
+
+            if (floodRegion(heightfield, distanceField, regionIds, regionDistances, spanIndex, nextRegionId, 0, stack))
+                nextRegionId++;
+        }
+
+        expandRegions(EXPAND_ITERATIONS * 8, 0, heightfield, distanceField, regionIds, regionDistances, stack, true);
+    
         return createRegionSet(heightfield, regionIds, nextRegionId - 1);
     }
 
-    private static ArrayList<ArrayList<Integer>> createLevelBuckets(DistanceField distanceField) {
-        var maxBucket = distanceField.getMaxDistance() / LEVEL_STEP;
+    private static void sortCellsByLevel(int startLevel, CompactHeightfield heightfield, DistanceField distanceField, int[] regionIds, ArrayList<ArrayList<Integer>> stacks) {
+        startLevel >>= 1;
 
-        var buckets = new ArrayList<ArrayList<Integer>>();
+        for (var stack : stacks)
+            stack.clear();
 
-        for (var i = 0; i <= maxBucket; i++)
-            buckets.add(new ArrayList<>());
+        for (var spanIndex = 0; spanIndex < heightfield.getSpanCount(); spanIndex++) {
+            if (heightfield.getSpan(spanIndex).getArea() == NavigationArea.NULL || regionIds[spanIndex] != UNASSIGNED)
+            continue;
 
-        for (var spanIndex = 0; spanIndex < distanceField.getSpanCount(); spanIndex++) {
-            var distance = distanceField.getDistance(spanIndex);
+            var level = distanceField.getDistance(spanIndex) >> 1;
 
-            var bucketIndex = Math.min(distance / LEVEL_STEP, maxBucket);
+            var stackIndex = startLevel - level;
 
-            buckets.get(bucketIndex).add(spanIndex);
+            if (stackIndex >= STACK_COUNT)
+                continue;
+
+            if (stackIndex < 0)
+                stackIndex = 0;
+
+            stacks.get(stackIndex).add(spanIndex);
         }
-
-        return buckets;
     }
 
-    private static void expandRegions(CompactHeightfield heightfield, int[] regionIds, int[] regionDistances, ArrayList<Integer> pending, int maxIterations) {
-        var spanCount = regionIds.length;
+    private static void appendStacks(ArrayList<Integer> source, ArrayList<Integer> destination, int[] regionIds) {
+        for (var spanIndex : source) {
+            if (spanIndex < 0 || regionIds[spanIndex] != UNASSIGNED)
+                continue;
 
-        var nextRegionIds = new int[spanCount];
+            destination.add(spanIndex);
+        }
+    }
 
-        var nextDistances = new int[spanCount];
+    private static void expandRegions(int maxIterations, int level, CompactHeightfield heightfield, DistanceField distanceField, int[] regionIds, int[] regionDistances, ArrayList<Integer> stack, boolean fillStack) {
+        if (fillStack) {
+            stack.clear();
 
-        for (var iteration = 0; iteration < maxIterations; iteration++) {
-            Arrays.fill(nextRegionIds, UNASSIGNED);
-            
-            var changed = false;
-
-            for (var spanIndex : pending) {
-                if (regionIds[spanIndex] != UNASSIGNED)
+            for (var spanIndex = 0; spanIndex < heightfield.getSpanCount(); spanIndex++) {
+                if (distanceField.getDistance(spanIndex) < level || regionIds[spanIndex] != UNASSIGNED)
                     continue;
+
+                if (heightfield.getSpan(spanIndex).getArea() == NavigationArea.NULL)
+                    continue;
+
+                stack.add(spanIndex);
+            }
+        }
+        else {
+            for (var i = 0; i < stack.size(); i++) {
+                var spanIndex = stack.get(i);
+
+                if (regionIds[spanIndex] != UNASSIGNED)
+                    stack.set(i, -1);
+            }
+        }
+
+        var dirtyEntries = new ArrayList<Integer>();
+
+        var iteration = 0;
+
+        while (!stack.isEmpty()) {
+            var failed = 0;
+
+            dirtyEntries.clear();
+
+            for (var i = 0; i < stack.size(); i++) {
+                var spanIndex = stack.get(i);
+
+                if (spanIndex < 0) {
+                    failed++;
+
+                    continue;
+                }
 
                 var span = heightfield.getSpan(spanIndex);
 
                 var bestRegionId = UNASSIGNED;
 
-                var bestDistance = Integer.MAX_VALUE;
+                var bestDistance = 0xffff;
 
-                for (var dir : CompactDirection.values()) {
-                    var neighborIndex = span.getConnection(dir);
+                var area = span.getArea();
+
+                for (var direction : DIRECTIONS) {
+                    var neighborIndex = span.getConnection(direction);
 
                     if (neighborIndex < 0)
                         continue;
 
                     var neighbor = heightfield.getSpan(neighborIndex);
 
-                    if (span.getArea() != neighbor.getArea())
+                    if (neighbor.getArea() != area)
                         continue;
 
                     var neighborRegionId = regionIds[neighborIndex];
 
-                    if (neighborRegionId == UNASSIGNED)
-                        continue;
+                    if (neighborRegionId > UNASSIGNED) {
+                        var candidateDistance = regionDistances[neighborIndex] + LEVEL_STEP;
 
-                    var candidateDistance = regionDistances[neighborIndex] + LEVEL_STEP;
-                
-                    if (candidateDistance < bestDistance) {
-                        bestDistance = candidateDistance;
-                        
-                        bestRegionId = neighborRegionId;
+                        if (candidateDistance < bestDistance) {
+                            bestRegionId = neighborRegionId;
+
+                            bestDistance = candidateDistance;
+                        }
                     }
                 }
 
-                if (bestRegionId == UNASSIGNED)
+                if (bestRegionId == UNASSIGNED) {
+                    failed++;
                     continue;
-                
-                nextRegionIds[spanIndex] = bestRegionId;
+                }
 
-                nextDistances[spanIndex] = bestDistance;
+                stack.set(i, -1);
 
-                changed = true;
+                dirtyEntries.add(spanIndex);
+                dirtyEntries.add(bestRegionId);
+                dirtyEntries.add(bestDistance);
             }
 
-            if (!changed)
+            for (var i = 0; i < dirtyEntries.size(); i += 3) {
+                var spanIndex = dirtyEntries.get(i);
+
+                regionIds[spanIndex] = dirtyEntries.get(i + 1);
+
+                regionDistances[spanIndex] = dirtyEntries.get(i + 2);
+            }
+
+            if (failed == stack.size())
                 break;
 
-            for (var spanIndex : pending) {
-                if (nextRegionIds[spanIndex] == UNASSIGNED)
-                    continue;
+            if (level > 0) {
+                iteration++;
 
-                regionIds[spanIndex] = nextRegionIds[spanIndex];
-
-                regionDistances[spanIndex] = nextDistances[spanIndex];
+                if (iteration >= maxIterations)
+                    break;
             }
         }
     }
 
-    private static boolean floodRegion(CompactHeightfield heightfield, DistanceField distanceField, int[] regionIds, int[] regionDistances, int seedIndex, int regionId, int floodThreshold) {
-        var stack = new ArrayList<Integer>();
-
+    private static boolean floodRegion(CompactHeightfield heightfield, DistanceField distanceField, int[] regionIds, int[] regionDistances, int seedIndex, int regionId, int level, ArrayList<Integer> stack) {
         var area = heightfield.getSpan(seedIndex).getArea();
+
+        var levelThreshold = level >= LEVEL_STEP ? level - LEVEL_STEP : 0;
+
+        stack.clear();
+
+        stack.add(seedIndex);
 
         regionIds[seedIndex] = regionId;
 
         regionDistances[seedIndex] = 0;
-
-        stack.add(seedIndex);
 
         var spanCount = 0;
 
@@ -184,23 +256,12 @@ public final class WatershedRegionBuilder {
 
             var span = heightfield.getSpan(spanIndex);
 
-            if (hasRegionConflict(heightfield, regionIds, spanIndex, regionId, area)) {
-                regionIds[spanIndex] = UNASSIGNED;
+            var hasConflict = false;
 
-                regionDistances[spanIndex] = Integer.MAX_VALUE;
-
-                continue;
-            }
-
-            spanCount++;
-
-            for (var dir : CompactDirection.values()) {
-                var neighborIndex = span.getConnection(dir);
+            for (var i = 0; i < DIRECTIONS.length; i++) {
+                var neighborIndex = span.getConnection(DIRECTIONS[i]);
 
                 if (neighborIndex < 0)
-                    continue;
-
-                if (regionIds[neighborIndex] != UNASSIGNED)
                     continue;
 
                 var neighbor = heightfield.getSpan(neighborIndex);
@@ -208,7 +269,52 @@ public final class WatershedRegionBuilder {
                 if (neighbor.getArea() != area)
                     continue;
 
-                if (distanceField.getDistance(neighborIndex) < floodThreshold)
+                var neighborRegionId = regionIds[neighborIndex];
+
+                if (neighborRegionId != UNASSIGNED && neighborRegionId != regionId) {
+                    hasConflict = true;
+                    break;
+                }
+
+                var diagonalDirection = DIRECTIONS[(i + 1) & 3];
+
+                var diagonalIndex = neighbor.getConnection(diagonalDirection);
+
+                if (diagonalIndex < 0)
+                    continue;
+
+                var diagonal = heightfield.getSpan(diagonalIndex);
+
+                if (diagonal.getArea() != area)
+                    continue;
+
+                var diagonalRegionId = regionIds[diagonalIndex];
+
+                if (diagonalRegionId != UNASSIGNED && diagonalRegionId != regionId) {
+                    hasConflict = true;
+                    break;
+                }
+            }
+
+            if (hasConflict) {
+                regionIds[spanIndex] = UNASSIGNED;
+                continue;
+            }
+
+            spanCount++;
+
+            for (var direction : DIRECTIONS) {
+                var neighborIndex = span.getConnection(direction);
+
+                if (neighborIndex < 0 || regionIds[neighborIndex] != UNASSIGNED)
+                    continue;
+
+                var neighbor = heightfield.getSpan(neighborIndex);
+
+                if (neighbor.getArea() != area)
+                    continue;
+
+                if (distanceField.getDistance(neighborIndex) < levelThreshold)
                     continue;
 
                 regionIds[neighborIndex] = regionId;
@@ -220,52 +326,6 @@ public final class WatershedRegionBuilder {
         }
 
         return spanCount > 0;
-    }
-
-    private static boolean hasRegionConflict(CompactHeightfield heightfield, int[] regionIds, int spanIndex, int regionId, NavigationArea area) {
-        var span = heightfield.getSpan(spanIndex);
-
-        for (var dir : CompactDirection.values()) {
-            var neighborIndex = span.getConnection(dir);
-
-            if (neighborIndex < 0)
-                continue;
-
-            var neighbor = heightfield.getSpan(neighborIndex);
-
-            if (neighbor.getArea() != area)
-                continue;
-
-            var neighborRegionId = regionIds[neighborIndex];
-
-            if (neighborRegionId != UNASSIGNED && neighborRegionId != regionId)
-                return true;
-
-            var diagonalDirection = CompactDirection.values()[
-                (dir.ordinal() + 1) % CompactDirection.values().length
-            ];
-
-            var diagonalIndex = neighbor.getConnection(diagonalDirection);
-
-            if (diagonalIndex < 0)
-                continue;
-            
-            var diagonal = heightfield.getSpan(diagonalIndex);
-
-            if (diagonal.getArea() != area)
-                continue;
-
-            var diagonalRegionId = regionIds[diagonalIndex];
-
-            if (diagonalRegionId != UNASSIGNED && diagonalRegionId != regionId)
-                return true;
-        }
-
-        return false;
-    }
-
-    private static void removeAssignedSpans(ArrayList<Integer> pending, int[] regionIds) {
-        pending.removeIf(spanIndex -> regionIds[spanIndex] != UNASSIGNED);
     }
 
     private static RegionSet createRegionSet(CompactHeightfield heightfield, int[] regionIds, int maxRegionId) {
