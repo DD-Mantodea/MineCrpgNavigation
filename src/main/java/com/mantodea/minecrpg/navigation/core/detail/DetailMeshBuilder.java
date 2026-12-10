@@ -2,6 +2,7 @@
 package com.mantodea.minecrpg.navigation.core.detail;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.concurrent.atomic.AtomicReference;
 
 import com.mantodea.minecrpg.navigation.core.compact.CompactDirection;
@@ -23,7 +24,235 @@ public final class DetailMeshBuilder {
 
     private static final int EV_HULL = -2;
 
+    private static final int RETRACT_SIZE = 256;
+
     private DetailMeshBuilder() {}
+
+    public static DetailMesh buildPolyMeshDetail(
+        PolyMesh mesh,
+        CompactHeightfield compactHeightfield,
+        RegionSet regionSet,
+        float sampleDist,
+        float sampleMaxError
+    ) {
+        if (mesh.getVertexCount() == 0 || mesh.getPolygonCount() == 0)
+            return null;
+
+        var polygonCount = mesh.getPolygonCount();
+        var cellSize = (float) compactHeightfield.getCellSize();
+        var cellHeight = (float) compactHeightfield.getCellHeight();
+        var heightSearchRadius = Math.max(1, (int) Math.ceil(mesh.getMaxEdgeError()));
+
+        var triangles = new ArrayList<Integer>(512);
+        var vertices = new float[256 * 3];
+        var polygonVertices = new float[mesh.getMaxVerticesPerPolygon() * 3];
+
+        var heightPatch = new HeightPatch();
+
+        var polygonVertexCount = 0;
+        var maxPatchWidth = 0;
+        var maxPatchDepth = 0;
+
+        var bounds = new int[polygonCount * 4];
+
+        for (var i = 0; i < polygonCount; ++i) {
+            var polygon = mesh.getPolygon(i);
+            var indices = polygon.getVertexIndices();
+
+            var minX = compactHeightfield.getWidth();
+            var maxX = 0;
+            var minZ = compactHeightfield.getDepth();
+            var maxZ = 0;
+
+            for (var vertexIndex : indices) {
+                var vertex = mesh.getVertex(vertexIndex);
+
+                minX = Math.min(minX, vertex.x());
+                maxX = Math.max(maxX, vertex.x());
+                minZ = Math.min(minZ, vertex.z());
+                maxZ = Math.max(maxZ, vertex.z());
+
+                polygonVertexCount++;
+            }
+
+            minX = Math.max(0, minX - 1);
+            maxX = Math.min(compactHeightfield.getWidth(), maxX + 1);
+            minZ = Math.max(0, minZ - 1);
+            maxZ = Math.min(compactHeightfield.getDepth(), maxZ + 1);
+
+            var offset = i * 4;
+
+            bounds[offset] = minX;
+            bounds[offset + 1] = maxX;
+            bounds[offset + 2] = minZ;
+            bounds[offset + 3] = maxZ;
+
+            if (minX >= maxX || minZ >= maxZ)
+                continue;
+
+            maxPatchWidth = Math.max(maxPatchWidth, maxX - minX);
+            maxPatchDepth = Math.max(maxPatchDepth, maxZ - minZ);
+        }
+
+        heightPatch.data = new int[maxPatchWidth * maxPatchDepth];
+
+        var meshData = new int[polygonCount * 4];
+
+        var vertexCapacity = polygonVertexCount + polygonVertexCount / 2;
+        var triangleCapacity = vertexCapacity * 2;
+
+        var detailVertices = new float[vertexCapacity * 3];
+        var detailTriangles = new int[triangleCapacity * 4];
+
+        var detailVertexCount = 0;
+        var detailTriangleCount = 0;
+
+        for (var i = 0; i < polygonCount; ++i) {
+            var polygon = mesh.getPolygon(i);
+            var indices = polygon.getVertexIndices();
+            var currentPolygonVertexCount = indices.size();
+
+            for (var j = 0; j < currentPolygonVertexCount; ++j) {
+                var vertex = mesh.getVertex(indices.get(j));
+                var offset = j * 3;
+
+                polygonVertices[offset] = vertex.x() * cellSize;
+                polygonVertices[offset + 1] = vertex.y() * cellHeight;
+                polygonVertices[offset + 2] = vertex.z() * cellSize;
+            }
+
+            var boundsOffset = i * 4;
+
+            heightPatch.minX = bounds[boundsOffset];
+            heightPatch.minZ = bounds[boundsOffset + 2];
+            heightPatch.width = bounds[boundsOffset + 1] - bounds[boundsOffset];
+            heightPatch.depth = bounds[boundsOffset + 3] - bounds[boundsOffset + 2];
+
+            getHeightData(
+                compactHeightfield,
+                regionSet,
+                mesh,
+                polygon,
+                heightPatch
+            );
+
+            var currentVertexCount = buildPolyDetail(
+                polygonVertices,
+                currentPolygonVertexCount,
+                sampleDist,
+                sampleMaxError,
+                heightSearchRadius,
+                compactHeightfield,
+                heightPatch,
+                vertices,
+                triangles
+            );
+
+            for (var j = 0; j < currentVertexCount; ++j) {
+                var offset = j * 3;
+
+                vertices[offset] += (float) mesh.getOriginX();
+                vertices[offset + 1] += (float) (mesh.getMinY() + cellHeight);
+                vertices[offset + 2] += (float) mesh.getOriginZ();
+            }
+
+            for (var j = 0; j < currentPolygonVertexCount; ++j) {
+                var offset = j * 3;
+
+                polygonVertices[offset] += (float) mesh.getOriginX();
+                polygonVertices[offset + 1] += (float) mesh.getMinY();
+                polygonVertices[offset + 2] += (float) mesh.getOriginZ();
+            }
+
+            var currentTriangleCount = triangles.size() / 4;
+
+            var meshOffset = i * 4;
+
+            meshData[meshOffset] = detailVertexCount;
+            meshData[meshOffset + 1] = currentVertexCount;
+            meshData[meshOffset + 2] = detailTriangleCount;
+            meshData[meshOffset + 3] = currentTriangleCount;
+
+            if (detailVertexCount + currentVertexCount > vertexCapacity) {
+                while (detailVertexCount + currentVertexCount > vertexCapacity)
+                    vertexCapacity += 256;
+
+                var newVertices = new float[vertexCapacity * 3];
+
+                if (detailVertexCount != 0)
+                    System.arraycopy(
+                        detailVertices,
+                        0,
+                        newVertices,
+                        0,
+                        detailVertexCount * 3
+                    );
+
+                detailVertices = newVertices;
+            }
+
+            for (var j = 0; j < currentVertexCount; ++j) {
+                var sourceOffset = j * 3;
+                var destinationOffset = detailVertexCount * 3;
+
+                detailVertices[destinationOffset] = vertices[sourceOffset];
+                detailVertices[destinationOffset + 1] = vertices[sourceOffset + 1];
+                detailVertices[destinationOffset + 2] = vertices[sourceOffset + 2];
+
+                detailVertexCount++;
+            }
+
+            if (detailTriangleCount + currentTriangleCount > triangleCapacity) {
+                while (detailTriangleCount + currentTriangleCount > triangleCapacity)
+                    triangleCapacity += 256;
+
+                var newTriangles = new int[triangleCapacity * 4];
+
+                if (detailTriangleCount != 0)
+                    System.arraycopy(
+                        detailTriangles,
+                        0,
+                        newTriangles,
+                        0,
+                        detailTriangleCount * 4
+                    );
+
+                detailTriangles = newTriangles;
+            }
+
+            for (var j = 0; j < currentTriangleCount; ++j) {
+                var sourceOffset = j * 4;
+                var destinationOffset = detailTriangleCount * 4;
+
+                var vertexA = triangles.get(sourceOffset);
+                var vertexB = triangles.get(sourceOffset + 1);
+                var vertexC = triangles.get(sourceOffset + 2);
+
+                detailTriangles[destinationOffset] = vertexA;
+                detailTriangles[destinationOffset + 1] = vertexB;
+                detailTriangles[destinationOffset + 2] = vertexC;
+                detailTriangles[destinationOffset + 3] = getTriFlags(
+                    vertices,
+                    vertexA * 3,
+                    vertexB * 3,
+                    vertexC * 3,
+                    polygonVertices,
+                    currentPolygonVertexCount
+                );
+
+                detailTriangleCount++;
+            }
+        }
+
+        return new DetailMesh(
+            meshData,
+            Arrays.copyOf(detailVertices, detailVertexCount * 3),
+            Arrays.copyOf(detailTriangles, detailTriangleCount * 4),
+            polygonCount,
+            detailVertexCount,
+            detailTriangleCount
+        );
+    }
 
     private static float vdot2(float[] a, float[] b) {
         return a[0] * b[0] + a[2] * b[2];
@@ -94,6 +323,17 @@ public final class DetailMeshBuilder {
         destination[2] = vertices[a + 2] - vertices[b + 2];
     }
 
+    private static void sub(
+        float[] destination,
+        float[] a,
+        float[] vertices,
+        int b
+    ) {
+        destination[0] = a[0] - vertices[b];
+        destination[1] = a[1] - vertices[b + 1];
+        destination[2] = a[2] - vertices[b + 2];
+    }
+ 
     private static void add(float[] destination, float[] a, float[] b, int bIndex) {
         destination[0] = a[0] + b[bIndex];
         destination[1] = a[1] + b[bIndex + 1];
@@ -1049,9 +1289,9 @@ public final class DetailMeshBuilder {
     private static CompactDirection getDirection(int direction) {
         return switch (direction) {
             case 0 -> CompactDirection.WEST;
-            case 1 -> CompactDirection.NORTH;
+            case 1 -> CompactDirection.SOUTH;
             case 2 -> CompactDirection.EAST;
-            case 3 -> CompactDirection.SOUTH;
+            case 3 -> CompactDirection.NORTH;
             default -> throw new IllegalArgumentException("Invalid direction");
         };
     }
@@ -1224,7 +1464,7 @@ public final class DetailMeshBuilder {
         queue.add(cellZ);
         queue.add(spanIndex);
 
-        java.util.Arrays.fill(patch.data, UNSET_HEIGHT);
+        Arrays.fill(patch.data, UNSET_HEIGHT);
 
         if (spanIndex >= 0)
             patch.data[
@@ -1253,7 +1493,7 @@ public final class DetailMeshBuilder {
     ) {
         var queue = new ArrayList<Integer>(512);
 
-        java.util.Arrays.fill(patch.data, UNSET_HEIGHT);
+        Arrays.fill(patch.data, UNSET_HEIGHT);
 
         var empty = true;
         var regionId = polygon.getRegionId();
@@ -1321,6 +1561,11 @@ public final class DetailMeshBuilder {
             var spanIndex = queue.get(head * 3 + 2);
             head++;
 
+            if (head >= RETRACT_SIZE) {
+                queue.subList(0, RETRACT_SIZE * 3).clear();
+                head = 0;
+            }
+
             var span = compactHeightfield.getSpan(spanIndex);
 
             for (var directionIndex = 0; directionIndex < 4; ++directionIndex) {
@@ -1352,6 +1597,41 @@ public final class DetailMeshBuilder {
                 push3(queue, neighborX, neighborZ, neighborIndex);
             }
         }
+    }
+    
+    private static int getEdgeFlags(
+        float[] vertices,
+        int vertexA,
+        int vertexB,
+        float[] polygon,
+        int polygonVertexCount
+    ) {
+        var thresholdSquared = 0.001f * 0.001f;
+
+        for (int i = 0, j = polygonVertexCount - 1; i < polygonVertexCount; j = i++) {
+            if (distancePtSeg2d(vertices, vertexA, polygon, j * 3, i * 3) < thresholdSquared
+                && distancePtSeg2d(vertices, vertexB, polygon, j * 3, i * 3) < thresholdSquared)
+                return 1;
+        }
+
+        return 0;
+    }
+
+    private static int getTriFlags(
+        float[] vertices,
+        int vertexA,
+        int vertexB,
+        int vertexC,
+        float[] polygon,
+        int polygonVertexCount
+    ) {
+        var flags = 0;
+
+        flags |= getEdgeFlags(vertices, vertexA, vertexB, polygon, polygonVertexCount) << 0;
+        flags |= getEdgeFlags(vertices, vertexB, vertexC, polygon, polygonVertexCount) << 2;
+        flags |= getEdgeFlags(vertices, vertexC, vertexA, polygon, polygonVertexCount) << 4;
+
+        return flags;
     }
 
     private static final class HeightPatch {
