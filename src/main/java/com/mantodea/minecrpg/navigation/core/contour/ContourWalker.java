@@ -105,8 +105,8 @@ public final class ContourWalker {
 
                 var neighborIndex = span.getConnection(mineDirection);
 
-                if (neighborIndex >= 0)
-                    throw new IllegalStateException("Contour boundary is not connected at span " + spanIndex + ", direction " + direction);
+                if (neighborIndex < 0)
+                    return vertices;
 
                 x += mineDirection.getOffsetX();
 
@@ -114,7 +114,7 @@ public final class ContourWalker {
 
                 spanIndex = neighborIndex;
 
-                direction = (direction + 3) & 0x3;
+                direction = (direction + 3) & 3;
             }
 
             if (spanIndex == startSpanIndex && direction == startDirection)
