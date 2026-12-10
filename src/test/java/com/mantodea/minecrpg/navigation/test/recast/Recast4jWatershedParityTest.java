@@ -228,4 +228,52 @@ class Recast4jWatershedParityTest {
             }
         }
     }
+
+    @Test
+    void shouldMatchForDeterministicRandomLayeredFields() {
+        for (var seed = 0; seed < 64; seed++) {
+            var random = new Random(seed);
+            var heightfield = createField(13, 11);
+
+            for (var z = 0; z < 11; z++) {
+                for (var x = 0; x < 13; x++) {
+                    if (random.nextDouble() < 0.8) {
+                        var floor = random.nextInt(3) * 0.25;
+
+                        heightfield.addSpan(
+                            x,
+                            z,
+                            floor,
+                            floor + 0.25,
+                            NavigationArea.WALKABLE
+                        );
+                    }
+
+                    if (random.nextDouble() < 0.7) {
+                        var floor = 6.0 + random.nextInt(3) * 0.25;
+
+                        heightfield.addSpan(
+                            x,
+                            z,
+                            floor,
+                            floor + 0.25,
+                            NavigationArea.WALKABLE
+                        );
+                    }
+                }
+            }
+
+            var compact = CompactHeightfieldBuilder.build(heightfield, 4, 2);
+
+            try {
+                assertWatershedParity(compact);
+            }
+            catch (AssertionError error) {
+                throw new AssertionError(
+                    "Layered Watershed parity failed with random seed " + seed,
+                    error
+                );
+            }
+        }
+    }
 }

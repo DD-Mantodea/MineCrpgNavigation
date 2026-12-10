@@ -32,6 +32,7 @@ public final class CompactHeightfieldBuilder {
             heightfield.getOriginX(), 
             heightfield.getOriginZ(), 
             heightfield.getMinY(),
+            heightfield.getMaxY(),
             walkableHeight,
             walkableClimb,
             heightfield.getWidth(), 

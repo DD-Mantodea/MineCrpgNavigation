@@ -1,6 +1,7 @@
 package com.mantodea.minecrpg.navigation.core.contour;
 
 import java.util.ArrayList;
+import java.util.Objects;
 
 import com.mantodea.minecrpg.navigation.core.heightfield.NavigationArea;
 
@@ -11,7 +12,9 @@ public final class Contour {
 
     private final ArrayList<ContourVertex> vertices;
 
-    public Contour(int regionId, NavigationArea area, ArrayList<ContourVertex> vertices) {
+    private final ArrayList<ContourVertex> rawVertices;
+
+    public Contour(int regionId, NavigationArea area, ArrayList<ContourVertex> vertices, ArrayList<ContourVertex> rawVertices) {
         if (regionId <= 0)
             throw new IllegalArgumentException("Region ID must be positive");
 
@@ -21,23 +24,13 @@ public final class Contour {
         if (vertices == null || vertices.size() < 3)
             throw new IllegalArgumentException("Contour must contain at least three vertices");
         
-        var vertexCopy = new ArrayList<ContourVertex>(vertices);
-
-        for (var i = 0; i < vertexCopy.size(); i++) {
-            var vertex = vertexCopy.get(i);
-
-            if (vertex == null)
-                throw new IllegalArgumentException("Contour vertex cannot be null");
-
-            var next = vertexCopy.get((i + 1) % vertexCopy.size());
-
-            if (vertex.equals(next))
-                throw new IllegalArgumentException("Contour cannot contain consecutive duplicate vertices");
-        }
+        if (rawVertices == null || rawVertices.size() < 3)
+            throw new IllegalArgumentException("Raw contour must contain at least three vertices");
 
         this.regionId = regionId;
         this.area = area;
-        this.vertices = vertices;
+        this.vertices = copyAndValidate(vertices);
+        this.rawVertices = copyAndValidate(rawVertices);
     }
 
     public int getRegionId() {
@@ -54,5 +47,38 @@ public final class Contour {
 
     public int getVertexCount() {
         return vertices.size();
+    }
+
+    public ArrayList<ContourVertex> getRawVertices() {
+        return new ArrayList<>(rawVertices);
+    }
+
+    public int getRawVertexCount() {
+        return rawVertices.size();
+    }
+    
+    private static ArrayList<ContourVertex> copyAndValidate(ArrayList<ContourVertex> source) {
+        if (source == null || source.size() < 3)
+            throw new IllegalArgumentException("Source must contain at least three vertices");
+
+        var copy = new ArrayList<ContourVertex>(source);
+
+        for (var vertex : source) 
+            copy.add(Objects.requireNonNull(vertex, "Vertex cannot be null"));
+
+        validateNoAdjacentDuplicates(copy);
+
+        return copy;
+    }
+
+    private static void validateNoAdjacentDuplicates(ArrayList<ContourVertex> vertices) {
+        for (var i = 0; i < vertices.size(); i++) {
+            var current = vertices.get(i);
+
+            var next = vertices.get((i + 1) % vertices.size());
+
+            if (current.x() == next.x() && current.z() == next.z())
+                throw new IllegalArgumentException("Adjacent vertices cannot be duplicates");
+        }
     }
 }

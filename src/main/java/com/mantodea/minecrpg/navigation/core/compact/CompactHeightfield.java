@@ -9,6 +9,8 @@ public final class CompactHeightfield {
 
     private final double minY;
 
+    private final double maxY;
+
     private final int walkableHeight;
 
     private final int walkableClimb;
@@ -25,10 +27,11 @@ public final class CompactHeightfield {
 
     private final ArrayList<CompactSpan> spans;
 
-    CompactHeightfield(double originX, double originZ, double minY, int walkableHeight, int walkableClimb, int width, int depth, double cellSize, double cellHeight, ArrayList<CompactCell> cells, ArrayList<CompactSpan> spans) {
+    CompactHeightfield(double originX, double originZ, double minY, double maxY, int walkableHeight, int walkableClimb, int width, int depth, double cellSize, double cellHeight, ArrayList<CompactCell> cells, ArrayList<CompactSpan> spans) {
         this.originX = originX;
         this.originZ = originZ;
         this.minY = minY;
+        this.maxY = maxY;
         this.walkableHeight = walkableHeight;
         this.walkableClimb = walkableClimb;
         this.width = width;
@@ -90,6 +93,10 @@ public final class CompactHeightfield {
 
     public double getMinY() {
         return minY;
+    }
+
+    public double getMaxY() {
+        return maxY;
     }
 
     public int getWalkableHeight() {

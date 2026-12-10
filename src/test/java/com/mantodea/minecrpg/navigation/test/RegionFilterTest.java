@@ -146,21 +146,26 @@ class RegionFilterTest {
 
     @Test
     void shouldMergeSmallRegionIntoFirstSmallestAdjacentRegion() {
-        var compact = createFlatField(5, 1);
+        var compact = createFlatField(7, 1);
 
         var regions = createRegionSet(
             compact,
-            new int[]{1, 1, 2, 3, 3}
+            new int[]{1, 1, 1, 1, 2, 3, 3}
         );
 
         var result = RegionFilter.filter(compact, regions, 0, 2);
 
-        assertEquals(2, result.getRegionCount());
-
+        assertEquals(1, result.getRegionId(0));
+        assertEquals(1, result.getRegionId(1));
         assertEquals(1, result.getRegionId(2));
+        assertEquals(1, result.getRegionId(3));
 
-        assertEquals(3, result.getRegion(1).getSpanCount());
-        assertEquals(2, result.getRegion(2).getSpanCount());
+        assertEquals(2, result.getRegionId(4));
+        assertEquals(2, result.getRegionId(5));
+        assertEquals(2, result.getRegionId(6));
+
+        assertEquals(4, result.getRegion(1).getSpanCount());
+        assertEquals(3, result.getRegion(2).getSpanCount());
     }
 
     @Test
