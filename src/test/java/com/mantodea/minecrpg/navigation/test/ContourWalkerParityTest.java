@@ -10,10 +10,7 @@ import org.junit.jupiter.api.Test;
 import com.mantodea.minecrpg.navigation.core.compact.CompactDirection;
 import com.mantodea.minecrpg.navigation.core.compact.CompactHeightfield;
 import com.mantodea.minecrpg.navigation.core.compact.CompactHeightfieldBuilder;
-import com.mantodea.minecrpg.navigation.core.contour.BoundaryMarker;
 import com.mantodea.minecrpg.navigation.core.contour.ContourBuilder;
-import com.mantodea.minecrpg.navigation.core.contour.ContourVertex;
-import com.mantodea.minecrpg.navigation.core.contour.ContourWalker;
 import com.mantodea.minecrpg.navigation.core.heightfield.Heightfield;
 import com.mantodea.minecrpg.navigation.core.heightfield.NavigationArea;
 import com.mantodea.minecrpg.navigation.core.region.Region;
@@ -234,19 +231,37 @@ class ContourWalkerParityTest {
             var actualContour = actualContours.getContour(i);
 
             assertEquals(
-                expectedContour.nverts,
-                actualContour.getVertexCount(),
-                "Simplified vertex count differs at contour " + i
-            );
-
-            assertEquals(
                 expectedContour.nrverts,
                 actualContour.getRawVertexCount(),
                 "Raw vertex count differs at contour " + i
             );
 
-            var simplified = actualContour.getVertices();
             var raw = actualContour.getRawVertices();
+
+            for (var j = 0; j < expectedContour.nrverts; j++) {
+                var offset = j * 4;
+                var vertex = raw.get(j);
+
+                assertEquals(expectedContour.rverts[offset], vertex.x(),
+                    "Raw X differs at contour " + i + ", vertex " + j);
+                assertEquals(expectedContour.rverts[offset + 1], vertex.y(),
+                    "Raw Y differs at contour " + i + ", vertex " + j);
+                assertEquals(expectedContour.rverts[offset + 2], vertex.z(),
+                    "Raw Z differs at contour " + i + ", vertex " + j);
+                assertEquals(
+                    expectedContour.rverts[offset + 3] & ~0x10000,
+                    vertex.flags(),
+                    "Raw flags differ at contour " + i + ", vertex " + j
+                );
+            }
+
+            assertEquals(
+                expectedContour.nverts,
+                actualContour.getVertexCount(),
+                "Simplified vertex count differs at contour " + i
+            );
+
+            var simplified = actualContour.getVertices();
 
             for (var j = 0; j < expectedContour.nverts; j++) {
                 var offset = j * 4;

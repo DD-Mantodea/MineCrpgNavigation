@@ -77,7 +77,7 @@ public final class ContourSimplifier {
             simplified.add(new Vertex(rawVertices.get(upperRightIndex), upperRightIndex));
         }
 
-        var errorSquared = maxError * maxError;
+        var errorSquared = (float) maxError * (float)maxError;
 
         for (var i = 0; i < simplified.size();) {
             var next = (i + 1) % simplified.size();
@@ -121,7 +121,7 @@ public final class ContourSimplifier {
                 bz = temp;
             }
 
-            var maxDistance = 0.0;
+            var maxDistance = 0.0f;
 
             var maxIndex = -1;
 
@@ -217,21 +217,24 @@ public final class ContourSimplifier {
         return result;
     }
 
-    private static double distancePointToSegmentSquared(int x, int z, int px, int pz, int qx, int qz) {
-        var pqx = qx - px;
-        var pqz = qz - pz;
+    private static float distancePointToSegmentSquared(int x, int z, int px, int pz, int qx, int qz) {
+        float pqx = qx - px;
+        float pqz = qz - pz;
 
-        var dx = x - px;
-        var dz = z - pz;
+        float dx = x - px;
+        float dz = z - pz;
 
-        var lengthSquared = pqx * pqx + pqz * pqz;
+        float d = pqx * pqx + pqz * pqz;
 
-        var t = pqx * dx + pqz * dz;
+        float t = pqx * dx + pqz * dz;
 
-        if (lengthSquared > 0)
-            t /= lengthSquared;
+        if (d > 0)
+            t /= d;
 
-        t = Math.max(0, Math.min(1, t));
+        if (t < 0)
+            t = 0;
+        else if (t > 1)
+            t = 1;
 
         dx = px + t * pqx - x;
         dz = pz + t * pqz - z;
