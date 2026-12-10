@@ -5,7 +5,7 @@ public final class NavigationArea {
 
     private final int mergePriority;
 
-    NavigationArea(boolean walkable, int mergePriority) {
+    public NavigationArea(boolean walkable, int mergePriority) {
         if (mergePriority < 0) 
             throw new IllegalArgumentException("Merge priority must be non-negative");
 

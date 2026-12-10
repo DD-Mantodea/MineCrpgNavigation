@@ -2,6 +2,9 @@ package com.mantodea.minecrpg.navigation.core.contour;
 
 import java.util.ArrayList;
 
+import com.mantodea.minecrpg.navigation.core.math.Geometry;
+import com.mantodea.minecrpg.navigation.core.math.Vector2i;
+
 public final class ContourSimplifier {
     public static final int TESS_WALL_EDGES = 1;
 
@@ -129,7 +132,7 @@ public final class ContourSimplifier {
                 while (current != end) {
                     var point = rawVertices.get(current);
 
-                    var distance = distancePointToSegmentSquared(point.x(), point.z(), ax, az, bx, bz);
+                    var distance = Geometry.distancePointToSegmentSquared(point.positionXZ(), new Vector2i(ax, az), new Vector2i(bx, bz));
 
                     if (distance > maxDistance) {
                         maxDistance = distance;
@@ -217,31 +220,6 @@ public final class ContourSimplifier {
         return result;
     }
 
-    private static float distancePointToSegmentSquared(int x, int z, int px, int pz, int qx, int qz) {
-        float pqx = qx - px;
-        float pqz = qz - pz;
-
-        float dx = x - px;
-        float dz = z - pz;
-
-        float d = pqx * pqx + pqz * pqz;
-
-        float t = pqx * dx + pqz * dz;
-
-        if (d > 0)
-            t /= d;
-
-        if (t < 0)
-            t = 0;
-        else if (t > 1)
-            t = 1;
-
-        dx = px + t * pqx - x;
-        dz = pz + t * pqz - z;
-
-        return dx * dx + dz * dz;
-    }
-
     private static void removeDegenerateSegments(ArrayList<ContourVertex> vertices) {
         var count = vertices.size();
 
@@ -252,7 +230,7 @@ public final class ContourSimplifier {
 
             var nextVertex = vertices.get(next);
 
-            if (currentVertex.x() == nextVertex.x() && currentVertex.z() == nextVertex.z()) {
+            if (currentVertex.positionXZ().same(nextVertex.positionXZ())) {
                 vertices.remove(i);
                 
                 count--;

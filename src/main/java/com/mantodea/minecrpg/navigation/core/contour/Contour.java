@@ -5,7 +5,6 @@ import java.util.Objects;
 
 import com.mantodea.minecrpg.navigation.core.heightfield.NavigationArea;
 
-
 public final class Contour {
     private final int regionId;
 
@@ -91,7 +90,7 @@ public final class Contour {
 
             var next = vertices.get((i + 1) % vertices.size());
 
-            if (current.x() == next.x() && current.z() == next.z())
+            if (current.positionXZ().same(next.positionXZ()))
                 throw new IllegalArgumentException("Adjacent vertices cannot be duplicates");
         }
     }

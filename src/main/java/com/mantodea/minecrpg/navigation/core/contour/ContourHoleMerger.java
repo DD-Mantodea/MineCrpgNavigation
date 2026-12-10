@@ -3,6 +3,9 @@ package com.mantodea.minecrpg.navigation.core.contour;
 import java.util.ArrayList;
 import java.util.Comparator;
 
+import com.mantodea.minecrpg.navigation.core.math.Geometry;
+import com.mantodea.minecrpg.navigation.core.math.Vector2i;
+
 public final class ContourHoleMerger {
     private ContourHoleMerger() {}
 
@@ -164,34 +167,23 @@ public final class ContourHoleMerger {
     }
 
     private static long signedArea(ArrayList<ContourVertex> vertices) {
-        var area = 0L;
+        var positions = new ArrayList<Vector2i>(vertices.size());
 
-        for (var i = 0; i < vertices.size(); i++) {
-            var prev = (i - 1 + vertices.size()) % vertices.size();
+        for (var vertex : vertices)
+            positions.add(vertex.positionXZ());
 
-            var currentVertex = vertices.get(i);
-
-            var previousVertex = vertices.get(prev);
-
-            area += (long) currentVertex.x() * previousVertex.z() - (long) previousVertex.x() * currentVertex.z();
-        }
-
-        return area;
+        return Geometry.signedArea(positions);
     }
 
     private static boolean inCone(int index, ArrayList<ContourVertex> vertices, ContourVertex point) {
         var count = vertices.size();
 
-        var current = vertices.get(index);
-
-        var next = vertices.get((index + 1) % count);
-
-        var prev = vertices.get((index - 1 + count) % count);
-
-        if (leftOn(prev, current, next))
-            return left(current, point, prev) && left(point, current, next);
-
-        return !(leftOn(current, point, next) && leftOn(point, current, prev));
+        return Geometry.inCone(
+            vertices.get((index - 1 + count) % count).positionXZ(),
+            vertices.get(index).positionXZ(),
+            vertices.get((index + 1) % count).positionXZ(),
+            point.positionXZ()
+        );
     }
 
     private static boolean intersectContour(ArrayList<ContourVertex> contour, int skippedVertex, ContourVertex start, ContourVertex end) {
@@ -204,10 +196,10 @@ public final class ContourHoleMerger {
             var a = contour.get(i);
             var b = contour.get(next);
 
-            if (same(start, a) || same(end, a) || same(start, b) || same(end, b))
+            if (start.same(a) || end.same(a) || start.same(b) || end.same(b))
                 continue;
 
-            if (intersect(start, end, a, b))
+            if (Geometry.intersects(start.positionXZ(), end.positionXZ(), a.positionXZ(), b.positionXZ()))
                 return true;
         }
 
@@ -220,39 +212,6 @@ public final class ContourHoleMerger {
 
     private static boolean intersectContour(ArrayList<ContourVertex> contour, int skippedVertex, ArrayList<ContourVertex> first, int firstIndex, ArrayList<ContourVertex> second, int secondIndex) {
         return intersectContour(contour, skippedVertex, first.get(firstIndex), second.get(secondIndex));
-    }
-
-    private static boolean intersect(ContourVertex a, ContourVertex b, ContourVertex c, ContourVertex d) {
-        if (area2(a, b, c) != 0 && area2(a, b, d) != 0 && area2(c, d, a) != 0 && area2(c, d, b) != 0 && (left(a, b, c) != left(a, b, d)) && (left(c, d, a) != left(c, d, b)))
-            return true;
-
-        return between(a, b, c) || between(a, b, d) || between(c, d, a) || between(c, d, b);
-    }
-    
-    private static boolean between(ContourVertex a, ContourVertex b, ContourVertex c) {
-        if (area2(a, b, c) != 0)
-            return false;
-
-        if (a.x() != b.x())
-            return (a.x() <= c.x() && c.x() <= b.x()) || (b.x() <= c.x() && c.x() <= a.x());
-
-        return (a.z() <= c.z() && c.z() <= b.z()) || (b.z() <= c.z() && c.z() <= a.z());
-    }
-
-    private static boolean left(ContourVertex a, ContourVertex b, ContourVertex c) {
-        return area2(a, b, c) < 0;
-    }
-
-    private static boolean leftOn(ContourVertex a, ContourVertex b, ContourVertex c) {
-        return area2(a, b, c) <= 0;
-    }
-
-    private static long area2(ContourVertex a, ContourVertex b, ContourVertex c) {
-        return (long) (b.x() - a.x()) * (c.z() - a.z()) - (long) (c.x() - a.x()) * (b.z() - a.z());
-    }
-
-    private static boolean same(ContourVertex a, ContourVertex b) {
-        return a.x() == b.x() && a.z() == b.z();
     }
 
     private record Diagonal(int index, int distance) {}
