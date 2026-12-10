@@ -7,8 +7,8 @@ public final class Geometry {
     private Geometry() {}
 
     public static long area2(Vector2i a, Vector2i b, Vector2i c) {
-        return (long) (b.x() - a.x()) * (c.y() - a.y())
-            - (long) (c.x() - a.x()) * (b.y() - a.y());
+        return ((long) b.x() - a.x()) * ((long) c.y() - a.y())
+            - ((long) c.x() - a.x()) * ((long) b.y() - a.y());
     }
 
     public static boolean left(Vector2i a, Vector2i b, Vector2i c) {
@@ -74,11 +74,11 @@ public final class Geometry {
         Vector2i start,
         Vector2i end
     ) {
-        float pqx = end.x() - start.x();
-        float pqy = end.y() - start.y();
+        double pqx = end.x() - start.x();
+        double pqy = end.y() - start.y();
 
-        float dx = point.x() - start.x();
-        float dy = point.y() - start.y();
+        double dx = point.x() - start.x();
+        double dy = point.y() - start.y();
 
         var lengthSquared = pqx * pqx + pqy * pqy;
 
@@ -95,6 +95,6 @@ public final class Geometry {
         dx = start.x() + t * pqx - point.x();
         dy = start.y() + t * pqy - point.y();
 
-        return dx * dx + dy * dy;
+        return (float) (dx * dx + dy * dy);
     }
 }

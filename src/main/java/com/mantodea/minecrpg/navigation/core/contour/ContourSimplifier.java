@@ -80,7 +80,7 @@ public final class ContourSimplifier {
             simplified.add(new Vertex(rawVertices.get(upperRightIndex), upperRightIndex));
         }
 
-        var errorSquared = (float) maxError * (float)maxError;
+        var errorSquared = (double) maxError * (double)maxError;
 
         for (var i = 0; i < simplified.size();) {
             var next = (i + 1) % simplified.size();
@@ -124,7 +124,7 @@ public final class ContourSimplifier {
                 bz = temp;
             }
 
-            var maxDistance = 0.0f;
+            var maxDistance = 0.0d;
 
             var maxIndex = -1;
 
@@ -180,10 +180,9 @@ public final class ContourSimplifier {
                 var maxIndex = -1;
 
                 if (tessellate) {
-                    var dx = bx - ax;
-                    var dz = bz - az;
+                    var distanceSquared = a.value().positionXZ().distanceSquared(b.value().positionXZ());
 
-                    if (dx * dx + dz * dz > maxEdgeLength * maxEdgeLength) {
+                    if (distanceSquared > (long) maxEdgeLength * maxEdgeLength) {
                         var count = bi < ai 
                             ? bi + rawCount - ai
                             : bi - ai;
