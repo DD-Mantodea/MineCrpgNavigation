@@ -46,6 +46,19 @@ public final class Geometry {
             || between(c, d, b);
     }
 
+    public static boolean intersectsProper(Vector2i a, Vector2i b, Vector2i c, Vector2i d) {
+        var abC = Geometry.area2(a, b, c);
+        var abD = Geometry.area2(a, b, d);
+        var cdA = Geometry.area2(c, d, a);
+        var cdB = Geometry.area2(c, d, b);
+
+        if (abC == 0 || abD == 0 || cdA == 0 || cdB == 0)
+            return false;
+
+        return (abC < 0) != (abD < 0)
+            && (cdA < 0) != (cdB < 0);
+    }
+
     public static boolean inCone(Vector2i previous, Vector2i current, Vector2i next, Vector2i point) {
         if (leftOn(previous, current, next))
             return left(current, point, previous)

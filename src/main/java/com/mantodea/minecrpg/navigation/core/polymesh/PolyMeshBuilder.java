@@ -114,71 +114,64 @@ public final class PolyMeshBuilder {
         for (var i = 0; i < vertices.size(); i++)
             indices.add(i);
 
-        var orientation = getOrientation(vertices);
-
-        if (orientation == 0)
-            throw new IllegalStateException("Cannot triangulate a degenerate contour");
-
         while (indices.size() > 3) {
-            var earIndex = -1;
+            var size = indices.size();
 
-            for (var i = 0; i < indices.size(); i++) {
-                var previousIndex = indices.get(
-                    (i - 1 + indices.size()) % indices.size()
-                );
+            var bestIndex = -1;
 
-                var currentIndex = indices.get(i);
+            var bestLength = Long.MAX_VALUE;
 
-                var nextIndex = indices.get(
-                    (i + 1) % indices.size()
-                );
+            for (var i = 0; i < size; i++) {
+                var next = next(i, size);
+                var nextNext = next(next, size);
 
-                var previous = vertices.get(previousIndex);
-                var current = vertices.get(currentIndex);
-                var next = vertices.get(nextIndex);
-
-                if (cross(previous, current, next) * orientation <= 0)
+                if (!diagonal(i, nextNext, indices, vertices))
                     continue;
 
-                var containsVertex = false;
+                var start = vertices.get(indices.get(i)).positionXZ();
+                var end = vertices.get(indices.get(nextNext)).positionXZ();
+                var length = start.distanceSquared(end);
 
-                for (var candidateIndex : indices) {
-                    if (candidateIndex == previousIndex
-                        || candidateIndex == currentIndex
-                        || candidateIndex == nextIndex)
-                        continue;
-
-                    if (pointInTriangle(
-                        vertices.get(candidateIndex),
-                        previous,
-                        current,
-                        next,
-                        orientation
-                    )) {
-                        containsVertex = true;
-                        break;
-                    }
+                if (length < bestLength) {
+                    bestLength = length;
+                    bestIndex = i;
                 }
-
-                if (containsVertex)
-                    continue;
-
-                earIndex = i;
-                result.add(new Triangle(
-                    previousIndex,
-                    currentIndex,
-                    nextIndex
-                ));
-
-                break;
             }
 
-            if (earIndex < 0)
+            if (bestIndex < 0) {
+                for (var i = 0; i < size; i++) {
+                    var next = next(i, size);
+                    var nextNext = next(next, size);
+
+                    if (!diagonalLoose(i, nextNext, indices, vertices))
+                        continue;
+
+                    var start = vertices.get(indices.get(i)).positionXZ();
+                    var end = vertices.get(indices.get(nextNext)).positionXZ();
+                    var length = start.distanceSquared(end);
+
+                    if (length < bestLength) {
+                        bestLength = length;
+                        bestIndex = i;
+                    }
+                }
+            }
+
+            if (bestIndex < 0)
                 throw new IllegalStateException(
-                    "Failed to triangulate contour: no valid ear found"
+                    "Failed to triangulate contour: no valid diagonal found"
                 );
 
-            indices.remove(earIndex);
+            var middleIndex = next(bestIndex, size);
+            var endIndex = next(middleIndex, size);
+
+            result.add(new Triangle(
+                indices.get(bestIndex),
+                indices.get(middleIndex),
+                indices.get(endIndex)
+            ));
+
+            indices.remove(middleIndex);
         }
 
         result.add(new Triangle(
@@ -190,6 +183,102 @@ public final class PolyMeshBuilder {
         return result;
     }
 
+    private static int prev(int index, int size) {
+        return index > 0 ? index - 1 : size - 1;
+    }
+
+    private static int next(int index, int size) {
+        return index + 1 < size ? index + 1 : 0;
+    }
+
+    private static boolean diagonal(int i, int j, ArrayList<Integer> indices, ArrayList<ContourVertex> vertices) {
+        return inCone(i, j, indices, vertices)
+            && diagonalie(i, j, indices, vertices);
+    }
+
+    private static boolean diagonalie(int i, int j, ArrayList<Integer> indices, ArrayList<ContourVertex> vertices) {
+        var size = indices.size();
+
+        var d0 = vertices.get(indices.get(i)).positionXZ();
+        var d1 = vertices.get(indices.get(j)).positionXZ();
+
+        for (var k = 0; k < size; k++) {
+            var k1 = next(k, size);
+
+            if (k == i || k1 == i || k == j || k1 == j)
+                continue;
+
+            var p0 = vertices.get(indices.get(k)).positionXZ();
+            var p1 = vertices.get(indices.get(k1)).positionXZ();
+
+            if (d0.same(p0) || d1.same(p0)
+                || d0.same(p1) || d1.same(p1))
+                continue;
+
+            if (Geometry.intersects(d0, d1, p0, p1))
+                return false;
+        }
+
+        return true;
+    }
+
+    private static boolean inCone(int i, int j, ArrayList<Integer> indices, ArrayList<ContourVertex> vertices) {
+        var size = indices.size();
+
+        var current = vertices.get(indices.get(i)).positionXZ();
+        var target = vertices.get(indices.get(j)).positionXZ();
+        var next = vertices.get(indices.get(next(i, size))).positionXZ();
+        var previous = vertices.get(indices.get(prev(i, size))).positionXZ();
+
+        return Geometry.inCone(previous, current, next, target);
+    }
+
+    private static boolean diagonalLoose(int i, int j, ArrayList<Integer> indices, ArrayList<ContourVertex> vertices) {
+        return inConeLoose(i, j, indices, vertices)
+            && diagonalieLoose(i, j, indices, vertices);
+    }
+
+    private static boolean diagonalieLoose(int i, int j, ArrayList<Integer> indices, ArrayList<ContourVertex> vertices) {
+        var size = indices.size();
+
+        var d0 = vertices.get(indices.get(i)).positionXZ();
+        var d1 = vertices.get(indices.get(j)).positionXZ();
+
+        for (var k = 0; k < size; k++) {
+            var k1 = next(k, size);
+
+            if (k == i || k1 == i || k == j || k1 == j)
+                continue;
+
+            var p0 = vertices.get(indices.get(k)).positionXZ();
+            var p1 = vertices.get(indices.get(k1)).positionXZ();
+
+            if (d0.same(p0) || d1.same(p0) || d0.same(p1) || d1.same(p1))
+                continue;
+
+            if (Geometry.intersectsProper(d0, d1, p0, p1))
+                return false;
+        }
+
+        return true;
+    }
+
+    private static boolean inConeLoose(int i, int j, ArrayList<Integer> indices, ArrayList<ContourVertex> vertices) {
+        var size = indices.size();
+
+        var current = vertices.get(indices.get(i)).positionXZ();
+        var target = vertices.get(indices.get(j)).positionXZ();
+        var next = vertices.get(indices.get(next(i, size))).positionXZ();
+        var previous = vertices.get(indices.get(prev(i, size))).positionXZ();
+
+        if (Geometry.leftOn(previous, current, next))
+            return Geometry.leftOn(current, target, previous)
+                && Geometry.leftOn(target, current, next);
+
+        return !(Geometry.leftOn(current, target, next)
+            && Geometry.leftOn(target, current, previous));
+    }
+    
     private static int getOrientation(ArrayList<ContourVertex> vertices) {
         var positions = new ArrayList<Vector2i>(vertices.size());
 
@@ -204,25 +293,7 @@ public final class PolyMeshBuilder {
         return area > 0 ? -1 : 1;
     }
 
-    private static boolean pointInTriangle(ContourVertex point, ContourVertex a, ContourVertex b, ContourVertex c, int orientation) {
-        var ab = cross(a, b, point) * orientation;
-        var bc = cross(b, c, point) * orientation;
-        var ca = cross(c, a, point) * orientation;
-
-        return ab > 0 && bc > 0 && ca > 0;
-    }
-
-    private static long cross(ContourVertex a, ContourVertex b, ContourVertex c) {
-        return Geometry.area2(
-            a.positionXZ(),
-            b.positionXZ(),
-            c.positionXZ()
-        );
-    }
-
     private static void mergePolygons(ArrayList<ArrayList<Integer>> polygons, ArrayList<PolyMeshVertex> vertices, int maxVerticesPerPolygon, ArrayList<ContourVertex> contourVertices) {
-        var orientation = getOrientation(contourVertices);
-
         while (true) {
             var bestScore = 0L;
             var bestA = -1;
@@ -251,7 +322,7 @@ public final class PolyMeshBuilder {
                         shared.edgeB
                     );
 
-                    if (!isConvex(merged, vertices, orientation))
+                    if (!isValidMerge(merged, vertices, polygonA.size() - 1))
                         continue;
 
                     var start = vertices.get(shared.start);
@@ -312,32 +383,39 @@ public final class PolyMeshBuilder {
         return merged;
     }
 
-    private static boolean isConvex(ArrayList<Integer> polygon, ArrayList<PolyMeshVertex> vertices, int orientation) {
-        if (polygon.size() < 3)
+    private static boolean isValidMerge(ArrayList<Integer> merged, ArrayList<PolyMeshVertex> vertices, int secondCornerIndex) {
+        var firstPrevious = vertices.get(
+            merged.get(merged.size() - 1)
+        );
+
+        var firstCurrent = vertices.get(merged.get(0));
+
+        var firstNext = vertices.get(merged.get(1));
+
+        if (!Geometry.left(
+            new Vector2i(firstPrevious.x(), firstPrevious.z()),
+            new Vector2i(firstCurrent.x(), firstCurrent.z()),
+            new Vector2i(firstNext.x(), firstNext.z())
+        ))
             return false;
 
-        for (var i = 0; i < polygon.size(); i++) {
-            var previous = vertices.get(
-                polygon.get((i - 1 + polygon.size()) % polygon.size())
-            );
+        var secondPrevious = vertices.get(
+            merged.get(secondCornerIndex - 1)
+        );
 
-            var current = vertices.get(polygon.get(i));
+        var secondCurrent = vertices.get(
+            merged.get(secondCornerIndex)
+        );
 
-            var next = vertices.get(
-                polygon.get((i + 1) % polygon.size())
-            );
+        var secondNext = vertices.get(
+            merged.get(secondCornerIndex + 1)
+        );
 
-            var turn = Geometry.area2(
-                new Vector2i(previous.x(), previous.z()),
-                new Vector2i(current.x(), current.z()),
-                new Vector2i(next.x(), next.z())
-            );
-
-            if (turn * orientation < 0)
-                return false;
-        }
-
-        return true;
+        return Geometry.left(
+            new Vector2i(secondPrevious.x(), secondPrevious.z()),
+            new Vector2i(secondCurrent.x(), secondCurrent.z()),
+            new Vector2i(secondNext.x(), secondNext.z())
+        );
     }
 
     private static void buildAdjacency(ArrayList<PolyMeshPolygon> polygons) {
