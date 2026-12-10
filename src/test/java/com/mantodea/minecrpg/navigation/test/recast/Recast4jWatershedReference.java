@@ -5,7 +5,7 @@ import java.util.ArrayList;
 import com.mantodea.minecrpg.navigation.core.compact.CompactDirection;
 import com.mantodea.minecrpg.navigation.core.compact.CompactHeightfield;
 import com.mantodea.minecrpg.navigation.core.distance.DistanceField;
-import com.mantodea.minecrpg.navigation.core.heightfield.NavigationArea;
+import com.mantodea.minecrpg.navigation.core.heightfield.NavigationAreas;
 
 final class Recast4jWatershedReference {
     private static final int LEVEL_STEP = 2;
@@ -126,7 +126,7 @@ final class Recast4jWatershedReference {
                 for (var i = 0; i < cell.getCount(); i++) {
                     var spanIndex = cell.getIndex() + i;
 
-                    if (heightfield.getSpan(spanIndex).getArea() == NavigationArea.NULL
+                    if (heightfield.getSpan(spanIndex).getArea() == NavigationAreas.NULL.get()
                         || regionIds[spanIndex] != UNASSIGNED)
                         continue;
 
@@ -191,7 +191,7 @@ final class Recast4jWatershedReference {
                             || regionIds[spanIndex] != UNASSIGNED)
                             continue;
 
-                        if (heightfield.getSpan(spanIndex).getArea() == NavigationArea.NULL)
+                        if (heightfield.getSpan(spanIndex).getArea() == NavigationAreas.NULL.get())
                             continue;
 
                         stack.add(x);

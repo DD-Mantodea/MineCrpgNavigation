@@ -8,7 +8,7 @@ import com.mantodea.minecrpg.navigation.core.compact.CompactHeightfield;
 import com.mantodea.minecrpg.navigation.core.compact.CompactHeightfieldBuilder;
 import com.mantodea.minecrpg.navigation.core.heightfield.Heightfield;
 
-import com.mantodea.minecrpg.navigation.core.heightfield.NavigationArea;
+import com.mantodea.minecrpg.navigation.core.heightfield.NavigationAreas;
 
 import org.junit.jupiter.api.Test;
 
@@ -64,7 +64,7 @@ class Recast4jCompactHeightfieldParityTest {
 
                     current.smin = span.getSMin();
                     current.smax = span.getSMax();
-                    current.area = span.getArea().getId();
+                    current.area = span.getArea().getMergePriority();
 
                     if (previous == null)
                         reference.spans[x + z * width] = current;
@@ -139,7 +139,7 @@ class Recast4jCompactHeightfieldParityTest {
 
                     assertEquals(
                         expected.areas[spanIndex],
-                        actualSpan.getArea().getId(),
+                        actualSpan.getArea().getMergePriority(),
                         "Span area differs at index " + spanIndex
                     );
 
@@ -236,9 +236,9 @@ class Recast4jCompactHeightfieldParityTest {
 
         for (var z = 0; z < 7; z++) {
             for (var x = 0; x < 7; x++) {
-                field.addSpan(x, z, 0.0, 0.25, NavigationArea.WALKABLE);
-                field.addSpan(x, z, 2.0, 2.25, NavigationArea.WALKABLE);
-                field.addSpan(x, z, 4.0, 4.25, NavigationArea.WALKABLE);
+                field.addSpan(x, z, 0.0, 0.25, NavigationAreas.GROUND.get());
+                field.addSpan(x, z, 2.0, 2.25, NavigationAreas.GROUND.get());
+                field.addSpan(x, z, 4.0, 4.25, NavigationAreas.GROUND.get());
             }
         }
 
@@ -250,14 +250,14 @@ class Recast4jCompactHeightfieldParityTest {
         var field = createField(3, 1);
 
         // 左侧存在一个较低的 Span。
-        field.addSpan(0, 0, 0.0, 0.25, NavigationArea.WALKABLE);
+        field.addSpan(0, 0, 0.0, 0.25, NavigationAreas.GROUND.get());
 
         // 中间存在两个可通行高度层。
-        field.addSpan(1, 0, 0.0, 0.25, NavigationArea.WALKABLE);
-        field.addSpan(1, 0, 2.0, 2.25, NavigationArea.WALKABLE);
+        field.addSpan(1, 0, 0.0, 0.25, NavigationAreas.GROUND.get());
+        field.addSpan(1, 0, 2.0, 2.25, NavigationAreas.GROUND.get());
 
         // 右侧只与上层匹配。
-        field.addSpan(2, 0, 2.0, 2.25, NavigationArea.WALKABLE);
+        field.addSpan(2, 0, 2.0, 2.25, NavigationAreas.GROUND.get());
 
         assertCompactHeightfieldParity(field, 4, 8);
     }
@@ -268,9 +268,9 @@ class Recast4jCompactHeightfieldParityTest {
 
         for (var z = 0; z < 3; z++) {
             for (var x = 0; x < 5; x++) {
-                field.addSpan(x, z, 0.0, 0.25, NavigationArea.WALKABLE);
-                field.addSpan(x, z, 2.0, 2.25, NavigationArea.NULL);
-                field.addSpan(x, z, 4.0, 4.25, NavigationArea.WALKABLE);
+                field.addSpan(x, z, 0.0, 0.25, NavigationAreas.GROUND.get());
+                field.addSpan(x, z, 2.0, 2.25, NavigationAreas.NULL.get());
+                field.addSpan(x, z, 4.0, 4.25, NavigationAreas.GROUND.get());
             }
         }
 
@@ -290,8 +290,8 @@ class Recast4jCompactHeightfieldParityTest {
                     for (var layer = 0; layer < layerCount; layer++) {
                         var base = 4 + layer * 12 + random.nextInt(4);
                         var area = random.nextInt(5) == 0
-                            ? NavigationArea.NULL
-                            : NavigationArea.WALKABLE;
+                            ? NavigationAreas.NULL.get()
+                            : NavigationAreas.GROUND.get();
 
                         field.addSpan(
                             x,

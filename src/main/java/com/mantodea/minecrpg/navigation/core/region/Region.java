@@ -1,6 +1,7 @@
 package com.mantodea.minecrpg.navigation.core.region;
 
 import java.util.ArrayList;
+
 import com.mantodea.minecrpg.navigation.core.heightfield.NavigationArea;
 
 public final class Region {

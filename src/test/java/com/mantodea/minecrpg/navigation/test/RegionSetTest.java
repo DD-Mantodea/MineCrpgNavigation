@@ -3,7 +3,7 @@ package com.mantodea.minecrpg.navigation.test;
 
 import java.util.ArrayList;
 
-import com.mantodea.minecrpg.navigation.core.heightfield.NavigationArea;
+import com.mantodea.minecrpg.navigation.core.heightfield.NavigationAreas;
 import com.mantodea.minecrpg.navigation.core.region.Region;
 import com.mantodea.minecrpg.navigation.core.region.RegionSet;
 
@@ -21,8 +21,8 @@ class RegionSetTest {
         neighborsB.add(1);
 
         var regions = new ArrayList<Region>();
-        regions.add(new Region(1, NavigationArea.WALKABLE, 2, neighborsA));
-        regions.add(new Region(2, NavigationArea.WALKABLE, 1, neighborsB));
+        regions.add(new Region(1, NavigationAreas.GROUND.get(), 2, neighborsA));
+        regions.add(new Region(2, NavigationAreas.GROUND.get(), 1, neighborsB));
 
         return new RegionSet(new int[] {1, 1, 2, 0}, regions);
     }
@@ -47,7 +47,7 @@ class RegionSetTest {
         var region = regionSet.getRegion(1);
 
         assertEquals(1, region.getId());
-        assertEquals(NavigationArea.WALKABLE, region.getArea());
+        assertEquals(NavigationAreas.GROUND.get(), region.getArea());
         assertEquals(2, region.getSpanCount());
         assertTrue(region.isAdjacentTo(2));
     }
@@ -93,7 +93,7 @@ class RegionSetTest {
     @Test
     void shouldRejectIncorrectSpanCount() {
         var regions = new ArrayList<Region>();
-        regions.add(new Region(1, NavigationArea.WALKABLE, 2, new ArrayList<>()));
+        regions.add(new Region(1, NavigationAreas.GROUND.get(), 2, new ArrayList<>()));
 
         assertThrows(
             IllegalArgumentException.class,
@@ -107,8 +107,8 @@ class RegionSetTest {
         neighborsA.add(2);
 
         var regions = new ArrayList<Region>();
-        regions.add(new Region(1, NavigationArea.WALKABLE, 1, neighborsA));
-        regions.add(new Region(2, NavigationArea.WALKABLE, 1, new ArrayList<>()));
+        regions.add(new Region(1, NavigationAreas.GROUND.get(), 1, neighborsA));
+        regions.add(new Region(2, NavigationAreas.GROUND.get(), 1, new ArrayList<>()));
 
         assertThrows(
             IllegalArgumentException.class,

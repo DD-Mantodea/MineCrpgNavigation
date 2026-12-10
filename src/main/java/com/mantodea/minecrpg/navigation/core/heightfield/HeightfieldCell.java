@@ -59,9 +59,9 @@ public final class HeightfieldCell {
             mergedMax = Math.max(mergedMax, currentTop);
             
             if (Math.abs((long) mergedMax - currentTop) <= flagMergeThreshold) {
-                if (previousTop == currentTop && (mergedArea == NavigationArea.NULL || current.getArea() == NavigationArea.NULL))
-                    mergedArea = NavigationArea.NULL;
-                else if (mergedArea.getId() < current.getArea().getId())
+                if (previousTop == currentTop && (mergedArea == NavigationAreas.NULL.get() || current.getArea() == NavigationAreas.NULL.get()))
+                    mergedArea = NavigationAreas.NULL.get();
+                else if (mergedArea.getMergePriority() < current.getArea().getMergePriority())
                     mergedArea = current.getArea();
             }
 

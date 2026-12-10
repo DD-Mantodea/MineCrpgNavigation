@@ -26,7 +26,7 @@ public final class HeightfieldFilter {
 
                 var previousWalkable = false;
 
-                var previousArea = NavigationArea.NULL;
+                var previousArea = NavigationAreas.NULL.get();
 
                 for (var span : spans) {
                     var walkable = span.getArea().isWalkable();
@@ -131,7 +131,7 @@ public final class HeightfieldFilter {
                     }
 
                     if (ledge || minNeighborHeight < -walkableClimb || accessibleNeighborMaxHeight - accessibleNeighborMinHeight > walkableClimb)
-                        span.setArea(NavigationArea.NULL);
+                        span.setArea(NavigationAreas.NULL.get());
                 }
             }
         }
@@ -157,7 +157,7 @@ public final class HeightfieldFilter {
                         : SPAN_MAX_HEIGHT;
 
                     if (top - bot < walkableHeight)
-                        span.setArea(NavigationArea.NULL);
+                        span.setArea(NavigationAreas.NULL.get());
                 }
             }
         }

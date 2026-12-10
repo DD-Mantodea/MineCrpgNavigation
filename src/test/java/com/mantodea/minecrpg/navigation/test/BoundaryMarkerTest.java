@@ -7,7 +7,7 @@ import com.mantodea.minecrpg.navigation.core.compact.CompactHeightfield;
 import com.mantodea.minecrpg.navigation.core.compact.CompactHeightfieldBuilder;
 import com.mantodea.minecrpg.navigation.core.contour.BoundaryMarker;
 import com.mantodea.minecrpg.navigation.core.heightfield.Heightfield;
-import com.mantodea.minecrpg.navigation.core.heightfield.NavigationArea;
+import com.mantodea.minecrpg.navigation.core.heightfield.NavigationAreas;
 import com.mantodea.minecrpg.navigation.core.region.Region;
 import com.mantodea.minecrpg.navigation.core.region.RegionSet;
 
@@ -39,7 +39,7 @@ class BoundaryMarkerTest {
                     z,
                     0.0,
                     0.25,
-                    NavigationArea.WALKABLE
+                    NavigationAreas.GROUND.get()
                 );
         }
 
@@ -60,7 +60,7 @@ class BoundaryMarkerTest {
                 regions.add(
                     new Region(
                         regionId,
-                        NavigationArea.WALKABLE,
+                        NavigationAreas.GROUND.get(),
                         counts[regionId],
                         new ArrayList<>()
                     )

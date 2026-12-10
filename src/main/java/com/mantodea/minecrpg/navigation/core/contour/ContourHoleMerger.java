@@ -223,7 +223,7 @@ public final class ContourHoleMerger {
     }
 
     private static boolean intersect(ContourVertex a, ContourVertex b, ContourVertex c, ContourVertex d) {
-        if (area2(a, b, c) != 0 && area2(a, b, d) != 0 && area2(c, d, b) != 0 && (left(a, b, c) != left(a, b, d)) && (left(c, d, a) != left(c, d, b)))
+        if (area2(a, b, c) != 0 && area2(a, b, d) != 0 && area2(c, d, a) != 0 && area2(c, d, b) != 0 && (left(a, b, c) != left(a, b, d)) && (left(c, d, a) != left(c, d, b)))
             return true;
 
         return between(a, b, c) || between(a, b, d) || between(c, d, a) || between(c, d, b);

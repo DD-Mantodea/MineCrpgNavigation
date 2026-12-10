@@ -8,7 +8,7 @@ import org.junit.jupiter.api.Test;
 import com.mantodea.minecrpg.navigation.core.compact.CompactHeightfieldBuilder;
 import com.mantodea.minecrpg.navigation.core.compact.ErosionBuilder;
 import com.mantodea.minecrpg.navigation.core.heightfield.Heightfield;
-import com.mantodea.minecrpg.navigation.core.heightfield.NavigationArea;
+import com.mantodea.minecrpg.navigation.core.heightfield.NavigationAreas;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -60,7 +60,7 @@ class ErosionBuilderParityTest {
                     var span = new org.recast4j.recast.Span();
                     span.smin = source.getSMin();
                     span.smax = source.getSMax();
-                    span.area = source.getArea().getId();
+                    span.area = source.getArea().getMergePriority();
 
                     if (first == null)
                         first = span;
@@ -112,7 +112,7 @@ class ErosionBuilderParityTest {
             );
 
             assertEquals(
-                mine.getSpan(i).getArea().getId(),
+                mine.getSpan(i).getArea().getMergePriority(),
                 reference.areas[i],
                 scenario + ": span area differs before erosion at index " + i
             );
@@ -129,7 +129,7 @@ class ErosionBuilderParityTest {
         for (var i = 0; i < mine.getSpanCount(); i++) {
             assertEquals(
                 reference.areas[i],
-                mine.getSpan(i).getArea().getId(),
+                mine.getSpan(i).getArea().getMergePriority(),
                 scenario + ": erosion area differs at span " + i
             );
         }
@@ -140,7 +140,7 @@ class ErosionBuilderParityTest {
 
         for (var z = 0; z < depth; z++)
             for (var x = 0; x < width; x++)
-                field.addSpan(x, z, 0.0, 1.0, NavigationArea.WALKABLE);
+                field.addSpan(x, z, 0.0, 1.0, NavigationAreas.GROUND.get());
 
         return field;
     }
@@ -164,7 +164,7 @@ class ErosionBuilderParityTest {
                 if (x >= 3 && x <= 7 && z >= 3 && z <= 7)
                     continue;
 
-                field.addSpan(x, z, 0.0, 1.0, NavigationArea.WALKABLE);
+                field.addSpan(x, z, 0.0, 1.0, NavigationAreas.GROUND.get());
             }
         }
 
@@ -178,8 +178,8 @@ class ErosionBuilderParityTest {
 
         for (var z = 0; z < 9; z++) {
             for (var x = 0; x < 9; x++) {
-                field.addSpan(x, z, 0.0, 1.0, NavigationArea.WALKABLE);
-                field.addSpan(x, z, 5.0, 6.0, NavigationArea.WALKABLE);
+                field.addSpan(x, z, 0.0, 1.0, NavigationAreas.GROUND.get());
+                field.addSpan(x, z, 5.0, 6.0, NavigationAreas.GROUND.get());
             }
         }
 
@@ -194,8 +194,8 @@ class ErosionBuilderParityTest {
         for (var z = 0; z < 11; z++) {
             for (var x = 0; x < 11; x++) {
                 var area = x >= 4 && x <= 6 && z >= 4 && z <= 6
-                    ? NavigationArea.NULL
-                    : NavigationArea.WALKABLE;
+                    ? NavigationAreas.NULL.get()
+                    : NavigationAreas.GROUND.get();
 
                 field.addSpan(x, z, 0.0, 1.0, area);
             }
@@ -218,8 +218,8 @@ class ErosionBuilderParityTest {
 
                     var firstHeight = random.nextInt(3);
                     var firstArea = random.nextInt(6) == 0
-                        ? NavigationArea.NULL
-                        : NavigationArea.WALKABLE;
+                        ? NavigationAreas.NULL.get()
+                        : NavigationAreas.GROUND.get();
 
                     field.addSpan(
                         x, z,
@@ -231,8 +231,8 @@ class ErosionBuilderParityTest {
                     if (random.nextBoolean()) {
                         var secondHeight = 5 + random.nextInt(3);
                         var secondArea = random.nextInt(6) == 0
-                            ? NavigationArea.NULL
-                            : NavigationArea.WALKABLE;
+                            ? NavigationAreas.NULL.get()
+                            : NavigationAreas.GROUND.get();
 
                         field.addSpan(
                             x, z,

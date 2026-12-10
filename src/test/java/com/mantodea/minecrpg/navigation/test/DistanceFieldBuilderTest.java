@@ -5,7 +5,7 @@ import com.mantodea.minecrpg.navigation.core.compact.CompactHeightfield;
 import com.mantodea.minecrpg.navigation.core.compact.CompactHeightfieldBuilder;
 import com.mantodea.minecrpg.navigation.core.distance.DistanceFieldBuilder;
 import com.mantodea.minecrpg.navigation.core.heightfield.Heightfield;
-import com.mantodea.minecrpg.navigation.core.heightfield.NavigationArea;
+import com.mantodea.minecrpg.navigation.core.heightfield.NavigationAreas;
 
 import org.junit.jupiter.api.Test;
 
@@ -32,7 +32,7 @@ class DistanceFieldBuilderTest {
                     z,
                     0.0,
                     0.25,
-                    NavigationArea.WALKABLE
+                    NavigationAreas.GROUND.get()
                 );
             }
         }

@@ -6,6 +6,7 @@ import com.mantodea.minecrpg.navigation.core.compact.CompactDirection;
 import com.mantodea.minecrpg.navigation.core.compact.CompactHeightfield;
 import com.mantodea.minecrpg.navigation.core.distance.DistanceField;
 import com.mantodea.minecrpg.navigation.core.heightfield.NavigationArea;
+import com.mantodea.minecrpg.navigation.core.heightfield.NavigationAreas;
 
 public final class WatershedRegionBuilder {
     private static final int LEVEL_STEP = 2;
@@ -92,7 +93,7 @@ public final class WatershedRegionBuilder {
             stack.clear();
 
         for (var spanIndex = 0; spanIndex < heightfield.getSpanCount(); spanIndex++) {
-            if (heightfield.getSpan(spanIndex).getArea() == NavigationArea.NULL || regionIds[spanIndex] != UNASSIGNED)
+            if (heightfield.getSpan(spanIndex).getArea() == NavigationAreas.NULL.get() || regionIds[spanIndex] != UNASSIGNED)
             continue;
 
             var level = distanceField.getDistance(spanIndex) >> 1;
@@ -126,7 +127,7 @@ public final class WatershedRegionBuilder {
                 if (distanceField.getDistance(spanIndex) < level || regionIds[spanIndex] != UNASSIGNED)
                     continue;
 
-                if (heightfield.getSpan(spanIndex).getArea() == NavigationArea.NULL)
+                if (heightfield.getSpan(spanIndex).getArea() == NavigationAreas.NULL.get())
                     continue;
 
                 stack.add(spanIndex);

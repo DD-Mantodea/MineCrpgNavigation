@@ -3,7 +3,7 @@ package com.mantodea.minecrpg.navigation.test;
 
 import com.mantodea.minecrpg.navigation.core.heightfield.Heightfield;
 import com.mantodea.minecrpg.navigation.core.heightfield.HeightfieldFilter;
-import com.mantodea.minecrpg.navigation.core.heightfield.NavigationArea;
+import com.mantodea.minecrpg.navigation.core.heightfield.NavigationAreas;
 import com.mantodea.minecrpg.navigation.core.heightfield.Span;
 
 import org.junit.jupiter.api.Test;
@@ -29,13 +29,13 @@ class HeightfieldFilterTest {
     void shouldInheritAreaFromPreviousWalkableSpan() {
         var field = createField(1, 1);
 
-        field.addSpan(0, 0, 0.0, 1.0, NavigationArea.WALKABLE);
-        field.addSpan(0, 0, 1.25, 2, NavigationArea.NULL);
+        field.addSpan(0, 0, 0.0, 1.0, NavigationAreas.GROUND.get());
+        field.addSpan(0, 0, 1.25, 2, NavigationAreas.NULL.get());
 
         HeightfieldFilter.filterLowHangingWalkableObstacles(field, 4);
 
         assertEquals(
-                NavigationArea.WALKABLE,
+                NavigationAreas.GROUND.get(),
                 getSpan(field, 0, 0, 1).getArea()
         );
     }
@@ -44,13 +44,13 @@ class HeightfieldFilterTest {
     void shouldNotInheritAreaWhenObstacleIsTooHigh() {
         var field = createField(1, 1);
 
-        field.addSpan(0, 0, 0.0, 1.0, NavigationArea.WALKABLE);
-        field.addSpan(0, 0, 2.0, 3.0, NavigationArea.NULL);
+        field.addSpan(0, 0, 0.0, 1.0, NavigationAreas.GROUND.get());
+        field.addSpan(0, 0, 2.0, 3.0, NavigationAreas.NULL.get());
 
         HeightfieldFilter.filterLowHangingWalkableObstacles(field, 2);
 
         assertEquals(
-                NavigationArea.NULL,
+                NavigationAreas.NULL.get(),
                 getSpan(field, 0, 0, 1).getArea()
         );
     }
@@ -59,19 +59,19 @@ class HeightfieldFilterTest {
     void shouldNotPropagateInheritedAreaThroughMultipleObstacles() {
         var field = createField(1, 1);
 
-        field.addSpan(0, 0, 0.0, 1.0, NavigationArea.WALKABLE);
-        field.addSpan(0, 0, 1.25, 2.0, NavigationArea.NULL);
-        field.addSpan(0, 0, 2.25, 3.0, NavigationArea.NULL);
+        field.addSpan(0, 0, 0.0, 1.0, NavigationAreas.GROUND.get());
+        field.addSpan(0, 0, 1.25, 2.0, NavigationAreas.NULL.get());
+        field.addSpan(0, 0, 2.25, 3.0, NavigationAreas.NULL.get());
 
         HeightfieldFilter.filterLowHangingWalkableObstacles(field, 4);
 
         assertEquals(
-                NavigationArea.WALKABLE,
+                NavigationAreas.GROUND.get(),
                 getSpan(field, 0, 0, 1).getArea()
         );
 
         assertEquals(
-                NavigationArea.NULL,
+                NavigationAreas.NULL.get(),
                 getSpan(field, 0, 0, 2).getArea()
         );
     }
@@ -85,7 +85,7 @@ class HeightfieldFilterTest {
                 field.addSpan(
                         x, z,
                         0.0, 1.0,
-                        NavigationArea.WALKABLE
+                        NavigationAreas.GROUND.get()
                 );
             }
         }
@@ -93,7 +93,7 @@ class HeightfieldFilterTest {
         HeightfieldFilter.filterLedgeSpans(field, 3, 2);
 
         assertEquals(
-                NavigationArea.WALKABLE,
+                NavigationAreas.GROUND.get(),
                 getSpan(field, 1, 1, 0).getArea()
         );
     }
@@ -110,7 +110,7 @@ class HeightfieldFilterTest {
                 field.addSpan(
                         x, z,
                         0.0, 1.0,
-                        NavigationArea.WALKABLE
+                        NavigationAreas.GROUND.get()
                 );
             }
         }
@@ -118,7 +118,7 @@ class HeightfieldFilterTest {
         HeightfieldFilter.filterLedgeSpans(field, 3, 2);
 
         assertEquals(
-                NavigationArea.NULL,
+                NavigationAreas.NULL.get(),
                 getSpan(field, 1, 1, 0).getArea()
         );
     }
@@ -127,13 +127,13 @@ class HeightfieldFilterTest {
     void shouldRejectSpanWithInsufficientClearance() {
         var field = createField(1, 1);
 
-        field.addSpan(0, 0, 0.0, 1.0, NavigationArea.WALKABLE);
-        field.addSpan(0, 0, 1.5, 2.0, NavigationArea.NULL);
+        field.addSpan(0, 0, 0.0, 1.0, NavigationAreas.GROUND.get());
+        field.addSpan(0, 0, 1.5, 2.0, NavigationAreas.NULL.get());
 
         HeightfieldFilter.filterWalkableLowHeightSpans(field, 3);
 
         assertEquals(
-                NavigationArea.NULL,
+                NavigationAreas.NULL.get(),
                 getSpan(field, 0, 0, 0).getArea()
         );
     }
@@ -142,12 +142,12 @@ class HeightfieldFilterTest {
     void shouldKeepSpanWithEnoughClearance() {
         var field = createField(1, 1);
 
-        field.addSpan(0, 0, 0.0, 1.0, NavigationArea.WALKABLE);
+        field.addSpan(0, 0, 0.0, 1.0, NavigationAreas.GROUND.get());
 
         HeightfieldFilter.filterWalkableLowHeightSpans(field, 3);
 
         assertEquals(
-                NavigationArea.WALKABLE,
+                NavigationAreas.GROUND.get(),
                 getSpan(field, 0, 0, 0).getArea()
         );
     }
@@ -156,8 +156,8 @@ class HeightfieldFilterTest {
     void shouldNotDeleteGeometryWhenFiltering() {
         var field = createField(1, 1);
 
-        field.addSpan(0, 0, 0.0, 1.0, NavigationArea.WALKABLE);
-        field.addSpan(0, 0, 1.5, 2.0, NavigationArea.NULL);
+        field.addSpan(0, 0, 0.0, 1.0, NavigationAreas.GROUND.get());
+        field.addSpan(0, 0, 1.5, 2.0, NavigationAreas.NULL.get());
 
         int originalSpanCount = field.getCell(0, 0).getSpans().size();
 
@@ -173,12 +173,12 @@ class HeightfieldFilterTest {
     void shouldKeepSpanAtHeightfieldTopBoundary() {
         var field = createField(1, 1);
 
-        field.addSpan(0, 0, 15.0, 16.0, NavigationArea.WALKABLE);
+        field.addSpan(0, 0, 15.0, 16.0, NavigationAreas.GROUND.get());
 
         HeightfieldFilter.filterWalkableLowHeightSpans(field, 3);
 
         assertEquals(
-                NavigationArea.WALKABLE,
+                NavigationAreas.GROUND.get(),
                 getSpan(field, 0, 0, 0).getArea()
         );
     }
@@ -192,7 +192,7 @@ class HeightfieldFilterTest {
                 field.addSpan(
                         x, z,
                         15.0, 16.0,
-                        NavigationArea.WALKABLE
+                        NavigationAreas.GROUND.get()
                 );
             }
         }
@@ -200,7 +200,7 @@ class HeightfieldFilterTest {
         HeightfieldFilter.filterLedgeSpans(field, 3, 2);
 
         assertEquals(
-                NavigationArea.WALKABLE,
+                NavigationAreas.GROUND.get(),
                 getSpan(field, 1, 1, 0).getArea()
         );
     }
@@ -217,18 +217,18 @@ class HeightfieldFilterTest {
                 field.addSpan(
                         x, z,
                         5.0, 6.0,
-                        NavigationArea.WALKABLE
+                        NavigationAreas.GROUND.get()
                 );
             }
         }
 
-        field.addSpan(2, 1, 0.0, 1.0, NavigationArea.NULL);
-        field.addSpan(2, 1, 6.0, 7.0, NavigationArea.NULL);
+        field.addSpan(2, 1, 0.0, 1.0, NavigationAreas.NULL.get());
+        field.addSpan(2, 1, 6.0, 7.0, NavigationAreas.NULL.get());
 
         HeightfieldFilter.filterLedgeSpans(field, 3, 4);
 
         assertEquals(
-                NavigationArea.WALKABLE,
+                NavigationAreas.GROUND.get(),
                 getSpan(field, 1, 1, 0).getArea()
         );
     }
@@ -245,17 +245,17 @@ class HeightfieldFilterTest {
                 field.addSpan(
                         x, z,
                         6.0, 7.0,
-                        NavigationArea.WALKABLE
+                        NavigationAreas.GROUND.get()
                 );
             }
         }
 
-        field.addSpan(2, 1, 4.0, 5.0, NavigationArea.WALKABLE);
+        field.addSpan(2, 1, 4.0, 5.0, NavigationAreas.GROUND.get());
 
         HeightfieldFilter.filterLedgeSpans(field, 3, 2);
 
         assertEquals(
-                NavigationArea.NULL,
+                NavigationAreas.NULL.get(),
                 getSpan(field, 1, 1, 0).getArea()
         );
     }
@@ -264,12 +264,12 @@ class HeightfieldFilterTest {
     void shouldRejectSpanAtHeightfieldBoundary() {
         var field = createField(1, 1);
 
-        field.addSpan(0, 0, 0.0, 1.0, NavigationArea.WALKABLE);
+        field.addSpan(0, 0, 0.0, 1.0, NavigationAreas.GROUND.get());
 
         HeightfieldFilter.filterLedgeSpans(field, 3, 2);
 
         assertEquals(
-                NavigationArea.NULL,
+                NavigationAreas.NULL.get(),
                 getSpan(field, 0, 0, 0).getArea()
         );
     }

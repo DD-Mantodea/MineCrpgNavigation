@@ -5,6 +5,7 @@ import com.mantodea.minecrpg.navigation.core.compact.CompactHeightfield;
 import com.mantodea.minecrpg.navigation.core.compact.CompactHeightfieldBuilder;
 import com.mantodea.minecrpg.navigation.core.heightfield.Heightfield;
 import com.mantodea.minecrpg.navigation.core.heightfield.NavigationArea;
+import com.mantodea.minecrpg.navigation.core.heightfield.NavigationAreas;
 import com.mantodea.minecrpg.navigation.core.region.Region;
 import com.mantodea.minecrpg.navigation.core.region.RegionFilter;
 import com.mantodea.minecrpg.navigation.core.region.RegionSet;
@@ -40,7 +41,7 @@ class RegionFilterTest {
                     z,
                     0.0,
                     0.25,
-                    NavigationArea.WALKABLE
+                    NavigationAreas.GROUND.get()
                 );
             }
         }
@@ -172,8 +173,8 @@ class RegionFilterTest {
     void shouldNotMergeDisconnectedRegions() {
         var heightfield = createField(3, 1);
 
-        heightfield.addSpan(0, 0, 0.0, 0.25, NavigationArea.WALKABLE);
-        heightfield.addSpan(2, 0, 0.0, 0.25, NavigationArea.WALKABLE);
+        heightfield.addSpan(0, 0, 0.0, 0.25, NavigationAreas.GROUND.get());
+        heightfield.addSpan(2, 0, 0.0, 0.25, NavigationAreas.GROUND.get());
 
         var compact = CompactHeightfieldBuilder.build(heightfield, 4, 0);
 
@@ -200,8 +201,8 @@ class RegionFilterTest {
     void shouldRemoveIsolatedRegionSmallerThanMinimumSize() {
         var heightfield = createField(3, 1);
 
-        heightfield.addSpan(0, 0, 0.0, 0.25, NavigationArea.WALKABLE);
-        heightfield.addSpan(2, 0, 0.0, 0.25, NavigationArea.WALKABLE);
+        heightfield.addSpan(0, 0, 0.0, 0.25, NavigationAreas.GROUND.get());
+        heightfield.addSpan(2, 0, 0.0, 0.25, NavigationAreas.GROUND.get());
 
         var compact = CompactHeightfieldBuilder.build(heightfield, 4, 0);
 
@@ -221,8 +222,8 @@ class RegionFilterTest {
     void shouldKeepIsolatedRegionWhenItMeetsMinimumSize() {
         var heightfield = createField(2, 1);
 
-        heightfield.addSpan(0, 0, 0.0, 0.25, NavigationArea.WALKABLE);
-        heightfield.addSpan(1, 0, 0.0, 0.25, NavigationArea.WALKABLE);
+        heightfield.addSpan(0, 0, 0.0, 0.25, NavigationAreas.GROUND.get());
+        heightfield.addSpan(1, 0, 0.0, 0.25, NavigationAreas.GROUND.get());
 
         var compact = CompactHeightfieldBuilder.build(heightfield, 4, 0);
 
@@ -241,10 +242,10 @@ class RegionFilterTest {
     void shouldRenumberRegionIdsContinuouslyAfterRemoval() {
         var heightfield = createField(5, 1);
 
-        heightfield.addSpan(0, 0, 0.0, 0.25, NavigationArea.WALKABLE);
-        heightfield.addSpan(1, 0, 0.0, 0.25, NavigationArea.WALKABLE);
-        heightfield.addSpan(3, 0, 0.0, 0.25, NavigationArea.WALKABLE);
-        heightfield.addSpan(4, 0, 0.0, 0.25, NavigationArea.WALKABLE);
+        heightfield.addSpan(0, 0, 0.0, 0.25, NavigationAreas.GROUND.get());
+        heightfield.addSpan(1, 0, 0.0, 0.25, NavigationAreas.GROUND.get());
+        heightfield.addSpan(3, 0, 0.0, 0.25, NavigationAreas.GROUND.get());
+        heightfield.addSpan(4, 0, 0.0, 0.25, NavigationAreas.GROUND.get());
 
         var compact = CompactHeightfieldBuilder.build(heightfield, 4, 0);
 
@@ -385,6 +386,6 @@ class RegionFilterTest {
             assertEquals(1, result.getRegionId(i));
 
         assertEquals(3, result.getRegion(1).getSpanCount());
-        assertEquals(NavigationArea.WALKABLE, result.getRegion(1).getArea());
+        assertEquals(NavigationAreas.GROUND.get(), result.getRegion(1).getArea());
     }
 }

@@ -5,6 +5,7 @@ import java.util.Objects;
 
 import com.mantodea.minecrpg.navigation.core.heightfield.NavigationArea;
 
+
 public final class Contour {
     private final int regionId;
 

@@ -1,6 +1,6 @@
 package com.mantodea.minecrpg.navigation.core.compact;
 
-import com.mantodea.minecrpg.navigation.core.heightfield.NavigationArea;
+import com.mantodea.minecrpg.navigation.core.heightfield.NavigationAreas;
 
 public final class ErosionBuilder {
     private static final int MAX_DISTANCE = 255;
@@ -41,7 +41,7 @@ public final class ErosionBuilder {
 
                     var span = heightfield.getSpan(spanIndex);
 
-                    if (span.getArea() == NavigationArea.NULL) {
+                    if (span.getArea() == NavigationAreas.NULL.get()) {
                         distances[spanIndex] = 0;
 
                         continue;
@@ -55,7 +55,7 @@ public final class ErosionBuilder {
                         if (neighborIndex < 0)
                             continue;
 
-                        if (heightfield.getSpan(neighborIndex).getArea() != NavigationArea.NULL)
+                        if (heightfield.getSpan(neighborIndex).getArea() != NavigationAreas.NULL.get())
                             walkableNeighborCount++;
                     }
 
@@ -142,6 +142,6 @@ public final class ErosionBuilder {
     private static void applyErosion(CompactHeightfield heightfield, int[] distances, long threshold) {
         for (var i = 0; i < distances.length; i++)
             if (distances[i] < threshold)
-                heightfield.getSpan(i).setArea(NavigationArea.NULL);
+                heightfield.getSpan(i).setArea(NavigationAreas.NULL.get());
     }
 }

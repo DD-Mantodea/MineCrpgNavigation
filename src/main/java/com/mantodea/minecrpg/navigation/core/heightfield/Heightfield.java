@@ -152,7 +152,7 @@ public final class Heightfield {
     }
 
     public void addSpan(int x, int z, double worldMinY, double worldMaxY) {
-        addSpan(x, z, worldMinY, worldMaxY, NavigationArea.NULL);
+        addSpan(x, z, worldMinY, worldMaxY, NavigationAreas.NULL.get());
     }
 
     public double getWorldY(int heightIndex) {

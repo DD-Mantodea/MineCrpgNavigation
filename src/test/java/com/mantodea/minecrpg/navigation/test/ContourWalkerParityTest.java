@@ -12,7 +12,7 @@ import com.mantodea.minecrpg.navigation.core.compact.CompactHeightfield;
 import com.mantodea.minecrpg.navigation.core.compact.CompactHeightfieldBuilder;
 import com.mantodea.minecrpg.navigation.core.contour.ContourBuilder;
 import com.mantodea.minecrpg.navigation.core.heightfield.Heightfield;
-import com.mantodea.minecrpg.navigation.core.heightfield.NavigationArea;
+import com.mantodea.minecrpg.navigation.core.heightfield.NavigationAreas;
 import com.mantodea.minecrpg.navigation.core.region.Region;
 import com.mantodea.minecrpg.navigation.core.region.RegionSet;
 
@@ -43,7 +43,7 @@ class ContourWalkerParityTest {
             z,
             0.0,
             floorHeight,
-            NavigationArea.WALKABLE
+            NavigationAreas.GROUND.get()
         );
     }
 
@@ -70,7 +70,7 @@ class ContourWalkerParityTest {
         regions.add(
             new Region(
                 1,
-                NavigationArea.WALKABLE,
+                NavigationAreas.GROUND.get(),
                 spanCount,
                 new ArrayList<>()
             )
@@ -142,7 +142,7 @@ class ContourWalkerParityTest {
             span.con = 0x00ffffff;
 
             reference.spans[i] = span;
-            reference.areas[i] = sourceSpan.getArea().getId();
+            reference.areas[i] = sourceSpan.getArea().getMergePriority();
         }
 
         var directions = new CompactDirection[] {

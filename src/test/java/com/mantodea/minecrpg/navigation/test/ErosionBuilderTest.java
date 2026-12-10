@@ -5,7 +5,7 @@ import com.mantodea.minecrpg.navigation.core.compact.CompactHeightfield;
 import com.mantodea.minecrpg.navigation.core.compact.CompactHeightfieldBuilder;
 import com.mantodea.minecrpg.navigation.core.compact.ErosionBuilder;
 import com.mantodea.minecrpg.navigation.core.heightfield.Heightfield;
-import com.mantodea.minecrpg.navigation.core.heightfield.NavigationArea;
+import com.mantodea.minecrpg.navigation.core.heightfield.NavigationAreas;
 
 import org.junit.jupiter.api.Test;
 
@@ -34,7 +34,7 @@ class ErosionBuilderTest {
                 field.addSpan(
                     x, z,
                     0.0, 0.25,
-                    NavigationArea.WALKABLE
+                    NavigationAreas.GROUND.get()
                 );
             }
         }
@@ -50,7 +50,7 @@ class ErosionBuilderTest {
 
         for (var i = 0; i < compact.getSpanCount(); i++) {
             assertEquals(
-                NavigationArea.WALKABLE,
+                NavigationAreas.GROUND.get(),
                 compact.getSpan(i).getArea()
             );
         }
@@ -66,8 +66,8 @@ class ErosionBuilderTest {
             for (var x = 0; x < 5; x++) {
                 var expected =
                     x == 0 || x == 4 || z == 0 || z == 4
-                        ? NavigationArea.NULL
-                        : NavigationArea.WALKABLE;
+                        ? NavigationAreas.NULL.get()
+                        : NavigationAreas.GROUND.get();
 
                 assertEquals(
                     expected,
@@ -88,8 +88,8 @@ class ErosionBuilderTest {
             for (var x = 0; x < 5; x++) {
                 var expected =
                     x == 2 && z == 2
-                        ? NavigationArea.WALKABLE
-                        : NavigationArea.NULL;
+                        ? NavigationAreas.GROUND.get()
+                        : NavigationAreas.NULL.get();
 
                 assertEquals(
                     expected,
@@ -112,7 +112,7 @@ class ErosionBuilderTest {
                 field.addSpan(
                     x, z,
                     0.0, 0.25,
-                    NavigationArea.WALKABLE
+                    NavigationAreas.GROUND.get()
                 );
             }
         }
@@ -122,12 +122,12 @@ class ErosionBuilderTest {
         ErosionBuilder.erode(compact, 1);
 
         assertEquals(
-            NavigationArea.NULL,
+            NavigationAreas.NULL.get(),
             compact.getSpans(2, 1).get(0).getArea()
         );
 
         assertEquals(
-            NavigationArea.NULL,
+            NavigationAreas.NULL.get(),
             compact.getSpans(1, 2).get(0).getArea()
         );
     }
@@ -141,13 +141,13 @@ class ErosionBuilderTest {
                 field.addSpan(
                     x, z,
                     0.0, 0.25,
-                    NavigationArea.WALKABLE
+                    NavigationAreas.GROUND.get()
                 );
 
                 field.addSpan(
                     x, z,
                     2.0, 2.25,
-                    NavigationArea.WALKABLE
+                    NavigationAreas.GROUND.get()
                 );
             }
         }
@@ -163,7 +163,7 @@ class ErosionBuilderTest {
         assertEquals(2, centerSpans.size());
 
         for (var span : centerSpans) {
-            assertEquals(NavigationArea.WALKABLE, span.getArea());
+            assertEquals(NavigationAreas.GROUND.get(), span.getArea());
         }
 
         var boundarySpans = compact.getSpans(0, 2);
@@ -171,7 +171,7 @@ class ErosionBuilderTest {
         assertEquals(2, boundarySpans.size());
 
         for (var span : boundarySpans) {
-            assertEquals(NavigationArea.NULL, span.getArea());
+            assertEquals(NavigationAreas.NULL.get(), span.getArea());
         }
     }
 

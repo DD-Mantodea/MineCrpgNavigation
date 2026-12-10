@@ -4,6 +4,7 @@ import java.util.Arrays;
 
 import com.mantodea.minecrpg.navigation.core.heightfield.NavigationArea;
 
+
 public final class CompactSpan {
     private final int y;
 

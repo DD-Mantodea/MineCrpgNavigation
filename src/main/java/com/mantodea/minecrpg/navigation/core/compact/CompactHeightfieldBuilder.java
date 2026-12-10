@@ -3,7 +3,7 @@ package com.mantodea.minecrpg.navigation.core.compact;
 import java.util.ArrayList;
 
 import com.mantodea.minecrpg.navigation.core.heightfield.Heightfield;
-import com.mantodea.minecrpg.navigation.core.heightfield.NavigationArea;
+import com.mantodea.minecrpg.navigation.core.heightfield.NavigationAreas;
 
 public final class CompactHeightfieldBuilder {
     private static final int SPAN_MAX_HEIGHT = (1 << 20) - 1;
@@ -64,7 +64,7 @@ public final class CompactHeightfieldBuilder {
 
                     var freeHeight = freeMax - freeMin;
 
-                    if (solid.getArea() == NavigationArea.NULL)
+                    if (solid.getArea() == NavigationAreas.NULL.get())
                         continue;
 
                     if (freeHeight < walkableHeight)

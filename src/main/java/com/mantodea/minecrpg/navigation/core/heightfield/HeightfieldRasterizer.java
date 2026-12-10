@@ -50,7 +50,7 @@ public final class HeightfieldRasterizer {
     }
 
     public static void rasterize(AABB aabb, Heightfield heightfield) {
-        rasterize(aabb, heightfield, NavigationArea.NULL);
+        rasterize(aabb, heightfield, NavigationAreas.NULL.get());
     }
 
     public static void rasterize(VoxelShape shape, double offsetX, double offsetY, double offsetZ, Heightfield heightfield, NavigationArea area, int flagMergeThreshold) {
@@ -69,7 +69,7 @@ public final class HeightfieldRasterizer {
     }
 
     public static void rasterize(VoxelShape shape, double offsetX, double offsetY, double offsetZ, Heightfield heightfield) {
-        rasterize(shape, offsetX, offsetY, offsetZ, heightfield, NavigationArea.NULL);
+        rasterize(shape, offsetX, offsetY, offsetZ, heightfield, NavigationAreas.NULL.get());
     }
 
     public static void rasterize(VoxelShape shape, Heightfield heightfield) {

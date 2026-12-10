@@ -5,7 +5,7 @@ import com.mantodea.minecrpg.navigation.core.compact.CompactHeightfield;
 import com.mantodea.minecrpg.navigation.core.compact.CompactHeightfieldBuilder;
 import com.mantodea.minecrpg.navigation.core.distance.DistanceFieldBuilder;
 import com.mantodea.minecrpg.navigation.core.heightfield.Heightfield;
-import com.mantodea.minecrpg.navigation.core.heightfield.NavigationArea;
+import com.mantodea.minecrpg.navigation.core.heightfield.NavigationAreas;
 import com.mantodea.minecrpg.navigation.core.region.RegionSet;
 import com.mantodea.minecrpg.navigation.core.region.WatershedRegionBuilder;
 
@@ -38,7 +38,7 @@ class WatershedRegionBuilderTest {
                     z,
                     0.0,
                     0.25,
-                    NavigationArea.WALKABLE
+                    NavigationAreas.GROUND.get()
                 );
             }
         }
@@ -68,11 +68,11 @@ class WatershedRegionBuilderTest {
     void shouldLeaveSurfacesUnassignedWhenMaximumDistanceIsZero() {
         var heightfield = createField(5, 1);
 
-        heightfield.addSpan(0, 0, 0.0, 0.25, NavigationArea.WALKABLE);
-        heightfield.addSpan(1, 0, 0.0, 0.25, NavigationArea.WALKABLE);
+        heightfield.addSpan(0, 0, 0.0, 0.25, NavigationAreas.GROUND.get());
+        heightfield.addSpan(1, 0, 0.0, 0.25, NavigationAreas.GROUND.get());
 
-        heightfield.addSpan(3, 0, 0.0, 0.25, NavigationArea.WALKABLE);
-        heightfield.addSpan(4, 0, 0.0, 0.25, NavigationArea.WALKABLE);
+        heightfield.addSpan(3, 0, 0.0, 0.25, NavigationAreas.GROUND.get());
+        heightfield.addSpan(4, 0, 0.0, 0.25, NavigationAreas.GROUND.get());
 
         var compact = CompactHeightfieldBuilder.build(heightfield, 4, 0);
         var distanceField = DistanceFieldBuilder.build(compact);
@@ -118,9 +118,9 @@ class WatershedRegionBuilderTest {
     void shouldCreateSymmetricRegionAdjacency() {
         var heightfield = createField(3, 1);
 
-        heightfield.addSpan(0, 0, 0.0, 0.25, NavigationArea.WALKABLE);
-        heightfield.addSpan(1, 0, 0.0, 0.25, NavigationArea.WALKABLE);
-        heightfield.addSpan(2, 0, 0.0, 0.25, NavigationArea.WALKABLE);
+        heightfield.addSpan(0, 0, 0.0, 0.25, NavigationAreas.GROUND.get());
+        heightfield.addSpan(1, 0, 0.0, 0.25, NavigationAreas.GROUND.get());
+        heightfield.addSpan(2, 0, 0.0, 0.25, NavigationAreas.GROUND.get());
 
         var compact = CompactHeightfieldBuilder.build(heightfield, 4, 0);
         var regions = build(compact);
@@ -153,7 +153,7 @@ class WatershedRegionBuilderTest {
         for (var z = 0; z < 9; z++) {
             for (var x = 0; x < 17; x++) {
                 if (x <= 6 || x >= 10 || z == 4)
-                    heightfield.addSpan(x, z, 0.0, 0.25, NavigationArea.WALKABLE);
+                    heightfield.addSpan(x, z, 0.0, 0.25, NavigationAreas.GROUND.get());
             }
         }
 
@@ -174,7 +174,7 @@ class WatershedRegionBuilderTest {
         for (var z = 0; z < 9; z++) {
             for (var x = 0; x < 17; x++) {
                 if (x != 8)
-                    heightfield.addSpan(x, z, 0.0, 0.25, NavigationArea.WALKABLE);
+                    heightfield.addSpan(x, z, 0.0, 0.25, NavigationAreas.GROUND.get());
             }
         }
 
@@ -194,7 +194,7 @@ class WatershedRegionBuilderTest {
         for (var z = 0; z < 9; z++) {
             for (var x = 0; x < 17; x++) {
                 if (x <= 6 || x >= 10 || z == 4)
-                    heightfield.addSpan(x, z, 0.0, 0.25, NavigationArea.WALKABLE);
+                    heightfield.addSpan(x, z, 0.0, 0.25, NavigationAreas.GROUND.get());
             }
         }
 
@@ -215,8 +215,8 @@ class WatershedRegionBuilderTest {
 
         for (var z = 0; z < 9; z++) {
             for (var x = 0; x < 9; x++) {
-                heightfield.addSpan(x, z, 0.0, 0.25, NavigationArea.WALKABLE);
-                heightfield.addSpan(x, z, 6.0, 6.25, NavigationArea.WALKABLE);
+                heightfield.addSpan(x, z, 0.0, 0.25, NavigationAreas.GROUND.get());
+                heightfield.addSpan(x, z, 6.0, 6.25, NavigationAreas.GROUND.get());
             }
         }
 
@@ -238,7 +238,7 @@ class WatershedRegionBuilderTest {
         for (var z = 0; z < 9; z++) {
             for (var x = 0; x < 31; x++) {
                 if (x <= 6 || x >= 24 || (x >= 12 && x <= 18) || z == 4)
-                    heightfield.addSpan(x, z, 0.0, 0.25, NavigationArea.WALKABLE);
+                    heightfield.addSpan(x, z, 0.0, 0.25, NavigationAreas.GROUND.get());
             }
         }
 
@@ -267,7 +267,7 @@ class WatershedRegionBuilderTest {
 
                 if (inFirstBasin || inSecondBasin || inThirdBasin
                         || inFirstCorridor || inSecondCorridor)
-                    heightfield.addSpan(x, z, 0.0, 0.25, NavigationArea.WALKABLE);
+                    heightfield.addSpan(x, z, 0.0, 0.25, NavigationAreas.GROUND.get());
             }
         }
 
@@ -293,7 +293,7 @@ class WatershedRegionBuilderTest {
                 var inCorridor = z == 4 || z == 12;
 
                 if (inFirstBasin || inSecondBasin || inThirdBasin || inCorridor)
-                    heightfield.addSpan(x, z, 0.0, 0.25, NavigationArea.WALKABLE);
+                    heightfield.addSpan(x, z, 0.0, 0.25, NavigationAreas.GROUND.get());
             }
         }
 
@@ -331,8 +331,8 @@ class WatershedRegionBuilderTest {
                 if (x == 8)
                     continue;
 
-                heightfield.addSpan(x, z, 0.0, 0.25, NavigationArea.WALKABLE);
-                heightfield.addSpan(x, z, 6.0, 6.25, NavigationArea.WALKABLE);
+                heightfield.addSpan(x, z, 0.0, 0.25, NavigationAreas.GROUND.get());
+                heightfield.addSpan(x, z, 6.0, 6.25, NavigationAreas.GROUND.get());
             }
         }
 

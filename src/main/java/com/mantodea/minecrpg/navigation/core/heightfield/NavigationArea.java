@@ -1,20 +1,23 @@
 package com.mantodea.minecrpg.navigation.core.heightfield;
 
-public enum NavigationArea {
-    NULL(0),
-    WALKABLE(1);
+public final class NavigationArea {
+    private final boolean walkable;
 
-    private final int id;
+    private final int mergePriority;
 
-    NavigationArea(int id) {
-        this.id = id;
+    NavigationArea(boolean walkable, int mergePriority) {
+        if (mergePriority < 0) 
+            throw new IllegalArgumentException("Merge priority must be non-negative");
+
+        this.walkable = walkable;
+        this.mergePriority = mergePriority;
     }
-
-    public int getId() {
-        return id;
-    }
-
+    
     public boolean isWalkable() {
-        return this != NULL;
+        return walkable;
+    }
+
+    public int getMergePriority() {
+        return mergePriority;
     }
 }
