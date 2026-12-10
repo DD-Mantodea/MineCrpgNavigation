@@ -24,7 +24,7 @@ public final class ContourHoleMerger {
                 regions.add(region);
             }
 
-            if (signedArea(contour.getVertices()) > 0) {
+            if (signedArea(contour.getVertices()) >= 0) {
                 if (region.outline != null)
                     throw new IllegalStateException("Multiple outlines for region " + region.regionId);
 
@@ -167,13 +167,13 @@ public final class ContourHoleMerger {
         var area = 0L;
 
         for (var i = 0; i < vertices.size(); i++) {
-            var next = (i + 1) % vertices.size();
+            var prev = (i - 1 + vertices.size()) % vertices.size();
 
             var currentVertex = vertices.get(i);
-            
-            var nextVertex = vertices.get(next);
 
-            area += (long) currentVertex.x() * nextVertex.z() - (long) nextVertex.x() * currentVertex.z();
+            var previousVertex = vertices.get(prev);
+
+            area += (long) currentVertex.x() * previousVertex.z() - (long) previousVertex.x() * currentVertex.z();
         }
 
         return area;
@@ -215,7 +215,7 @@ public final class ContourHoleMerger {
     }
 
     private static boolean intersectContour(ArrayList<ContourVertex> contour, int skippedVertex, ArrayList<ContourVertex> first, int firstIndex, int secondIndex) {
-        return intersectContour(contour, skippedVertex, first.get(firstIndex), first.get(secondIndex));
+        return intersectContour(contour, skippedVertex, first.get(firstIndex), contour.get(secondIndex));
     }
 
     private static boolean intersectContour(ArrayList<ContourVertex> contour, int skippedVertex, ArrayList<ContourVertex> first, int firstIndex, ArrayList<ContourVertex> second, int secondIndex) {
@@ -223,7 +223,7 @@ public final class ContourHoleMerger {
     }
 
     private static boolean intersect(ContourVertex a, ContourVertex b, ContourVertex c, ContourVertex d) {
-        if (left(a, b, c) != left(a, b, d) && (left(c, d, a) != left(c, d, b)))
+        if (area2(a, b, c) != 0 && area2(a, b, d) != 0 && area2(c, d, b) != 0 && (left(a, b, c) != left(a, b, d)) && (left(c, d, a) != left(c, d, b)))
             return true;
 
         return between(a, b, c) || between(a, b, d) || between(c, d, a) || between(c, d, b);
