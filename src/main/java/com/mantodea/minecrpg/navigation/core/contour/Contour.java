@@ -29,8 +29,8 @@ public final class Contour {
 
         this.regionId = regionId;
         this.area = area;
-        this.vertices = copyAndValidate(vertices);
-        this.rawVertices = copyAndValidate(rawVertices);
+        this.vertices = copyAndValidate(vertices, true);
+        this.rawVertices = copyAndValidate(rawVertices, false);
     }
 
     public int getRegionId() {
@@ -57,16 +57,17 @@ public final class Contour {
         return rawVertices.size();
     }
     
-    private static ArrayList<ContourVertex> copyAndValidate(ArrayList<ContourVertex> source) {
+    private static ArrayList<ContourVertex> copyAndValidate(ArrayList<ContourVertex> source, boolean validateAdjacentDuplicates) {
         if (source == null || source.size() < 3)
             throw new IllegalArgumentException("Source must contain at least three vertices");
 
-        var copy = new ArrayList<ContourVertex>(source);
+        var copy = new ArrayList<ContourVertex>(source.size());
 
         for (var vertex : source) 
             copy.add(Objects.requireNonNull(vertex, "Vertex cannot be null"));
 
-        validateNoAdjacentDuplicates(copy);
+        if (validateAdjacentDuplicates)
+            validateNoAdjacentDuplicates(copy);
 
         return copy;
     }
