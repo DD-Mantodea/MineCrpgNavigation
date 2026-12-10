@@ -57,6 +57,8 @@ public final class ContourBuilder {
             }
         }
 
+        ContourHoleMerger.merge(contours);
+
         return new ContourSet(contours, heightfield, maxError);
     }
 }

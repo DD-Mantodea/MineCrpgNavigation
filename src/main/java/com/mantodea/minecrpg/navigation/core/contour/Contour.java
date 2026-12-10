@@ -10,9 +10,9 @@ public final class Contour {
 
     private final NavigationArea area;
 
-    private final ArrayList<ContourVertex> vertices;
-
     private final ArrayList<ContourVertex> rawVertices;
+
+    private ArrayList<ContourVertex> vertices;
 
     public Contour(int regionId, NavigationArea area, ArrayList<ContourVertex> vertices, ArrayList<ContourVertex> rawVertices) {
         if (regionId <= 0)
@@ -49,6 +49,18 @@ public final class Contour {
         return vertices.size();
     }
 
+    void replaceVertices(ArrayList<ContourVertex> vertices) {
+        if (vertices == null)
+            throw new IllegalArgumentException("Vertices must be non-null");
+        
+        var copy = new ArrayList<ContourVertex>(vertices.size());
+
+        for (var vertex : vertices)
+            copy.add(Objects.requireNonNull(vertex, "Vertex must be non-null"));
+
+        this.vertices = copy;
+    }
+    
     public ArrayList<ContourVertex> getRawVertices() {
         return new ArrayList<>(rawVertices);
     }
@@ -64,7 +76,7 @@ public final class Contour {
         var copy = new ArrayList<ContourVertex>(source.size());
 
         for (var vertex : source) 
-            copy.add(Objects.requireNonNull(vertex, "Vertex cannot be null"));
+            copy.add(Objects.requireNonNull(vertex, "Vertex must be non-null"));
 
         if (validateAdjacentDuplicates)
             validateNoAdjacentDuplicates(copy);
