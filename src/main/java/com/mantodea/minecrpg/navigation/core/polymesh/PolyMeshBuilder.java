@@ -2,7 +2,6 @@
 package com.mantodea.minecrpg.navigation.core.polymesh;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 
 import com.mantodea.minecrpg.navigation.core.contour.ContourSet;
 import com.mantodea.minecrpg.navigation.core.contour.ContourVertex;
@@ -58,8 +57,7 @@ public final class PolyMeshBuilder {
             mergePolygons(
                 contourPolygons,
                 vertices,
-                maxVerticesPerPolygon,
-                contourVertices
+                maxVerticesPerPolygon
             );
 
             for (var polygonVertices : contourPolygons)
@@ -89,7 +87,7 @@ public final class PolyMeshBuilder {
     }
 
     private static int addVertex(ArrayList<PolyMeshVertex> vertices, ContourVertex vertex) {
-        for (var i = 0; i < vertices.size(); i++) {
+        for (var i = vertices.size() - 1; i >= 0; i--) {
             var existing = vertices.get(i);
 
             if (existing.x() == vertex.x()
@@ -110,26 +108,33 @@ public final class PolyMeshBuilder {
     private static ArrayList<Triangle> triangulate(ArrayList<ContourVertex> vertices) {
         var result = new ArrayList<Triangle>();
         var indices = new ArrayList<Integer>(vertices.size());
+        var diagonalFlags = new boolean[vertices.size()];
 
         for (var i = 0; i < vertices.size(); i++)
             indices.add(i);
 
-        while (indices.size() > 3) {
-            var size = indices.size();
+        var size = indices.size();
 
+        for (var i = 0; i < size; i++) {
+            var next = next(i, size);
+            var nextNext = next(next, size);
+
+            diagonalFlags[next] = diagonal(i, nextNext, indices, vertices);
+        }
+
+        while (size > 3) {
             var bestIndex = -1;
-
             var bestLength = Long.MAX_VALUE;
 
             for (var i = 0; i < size; i++) {
-                var next = next(i, size);
-                var nextNext = next(next, size);
-
-                if (!diagonal(i, nextNext, indices, vertices))
+                if (!diagonalFlags[i])
                     continue;
 
-                var start = vertices.get(indices.get(i)).positionXZ();
-                var end = vertices.get(indices.get(nextNext)).positionXZ();
+                var previous = prev(i, size);
+                var following = next(i, size);
+
+                var start = vertices.get(indices.get(previous)).positionXZ();
+                var end = vertices.get(indices.get(following)).positionXZ();
                 var length = start.distanceSquared(end);
 
                 if (length < bestLength) {
@@ -140,38 +145,59 @@ public final class PolyMeshBuilder {
 
             if (bestIndex < 0) {
                 for (var i = 0; i < size; i++) {
-                    var next = next(i, size);
-                    var nextNext = next(next, size);
+                    var following = next(i, size);
+                    var followingNext = next(following, size);
 
-                    if (!diagonalLoose(i, nextNext, indices, vertices))
+                    if (!diagonalLoose(i, followingNext, indices, vertices))
                         continue;
 
                     var start = vertices.get(indices.get(i)).positionXZ();
-                    var end = vertices.get(indices.get(nextNext)).positionXZ();
+                    var end = vertices.get(indices.get(followingNext)).positionXZ();
                     var length = start.distanceSquared(end);
 
                     if (length < bestLength) {
                         bestLength = length;
-                        bestIndex = i;
+                        bestIndex = following;
                     }
                 }
             }
 
             if (bestIndex < 0)
-                throw new IllegalStateException(
-                    "Failed to triangulate contour: no valid diagonal found"
-                );
+                return result.isEmpty()
+                    ? new ArrayList<>()
+                    : result;
 
-            var middleIndex = next(bestIndex, size);
-            var endIndex = next(middleIndex, size);
+            var previous = prev(bestIndex, size);
+            var following = next(bestIndex, size);
 
             result.add(new Triangle(
+                indices.get(previous),
                 indices.get(bestIndex),
-                indices.get(middleIndex),
-                indices.get(endIndex)
+                indices.get(following)
             ));
 
-            indices.remove(middleIndex);
+            indices.remove(bestIndex);
+            size--;
+
+            diagonalFlags = removeFlag(diagonalFlags, bestIndex);
+
+            var i = prev(bestIndex, size);
+            var previousPrevious = prev(i, size);
+            var followingFollowing = next(bestIndex, size);
+
+            diagonalFlags[i] = diagonal(
+                previousPrevious,
+                next(i, size),
+                indices,
+                vertices
+            );
+
+            diagonalFlags[bestIndex] = diagonal(
+                i,
+                followingFollowing,
+                indices,
+                vertices
+            );
         }
 
         result.add(new Triangle(
@@ -179,6 +205,15 @@ public final class PolyMeshBuilder {
             indices.get(1),
             indices.get(2)
         ));
+
+        return result;
+    }
+
+    private static boolean[] removeFlag(boolean[] flags, int index) {
+        var result = new boolean[flags.length];
+
+        System.arraycopy(flags, 0, result, 0, index);
+        System.arraycopy(flags, index + 1, result, index, flags.length - index - 1);
 
         return result;
     }
@@ -279,21 +314,7 @@ public final class PolyMeshBuilder {
             && Geometry.leftOn(target, current, previous));
     }
     
-    private static int getOrientation(ArrayList<ContourVertex> vertices) {
-        var positions = new ArrayList<Vector2i>(vertices.size());
-
-        for (var vertex : vertices)
-            positions.add(vertex.positionXZ());
-
-        var area = Geometry.signedArea(positions);
-
-        if (area == 0)
-            return 0;
-
-        return area > 0 ? -1 : 1;
-    }
-
-    private static void mergePolygons(ArrayList<ArrayList<Integer>> polygons, ArrayList<PolyMeshVertex> vertices, int maxVerticesPerPolygon, ArrayList<ContourVertex> contourVertices) {
+    private static void mergePolygons(ArrayList<ArrayList<Integer>> polygons, ArrayList<PolyMeshVertex> vertices, int maxVerticesPerPolygon) {
         while (true) {
             var bestScore = 0L;
             var bestA = -1;
@@ -322,7 +343,7 @@ public final class PolyMeshBuilder {
                         shared.edgeB
                     );
 
-                    if (!isValidMerge(merged, vertices, polygonA.size() - 1))
+                    if (!isValidMerge(polygonA, polygonB, shared.edgeA, shared.edgeB, vertices))
                         continue;
 
                     var start = vertices.get(shared.start);
@@ -344,7 +365,13 @@ public final class PolyMeshBuilder {
                 break;
 
             polygons.set(bestA, bestMerged);
-            polygons.remove(bestB);
+
+            var last = polygons.size() - 1;
+
+            if (bestB != last)
+                polygons.set(bestB, polygons.get(last));
+
+            polygons.remove(last);
         }
     }
 
@@ -353,11 +380,17 @@ public final class PolyMeshBuilder {
             var a = polygonA.get(i);
             var b = polygonA.get((i + 1) % polygonA.size());
 
+            var minA = Math.min(a, b);
+            var maxA = Math.max(a, b);
+
             for (var j = 0; j < polygonB.size(); j++) {
                 var c = polygonB.get(j);
                 var d = polygonB.get((j + 1) % polygonB.size());
 
-                if (a.equals(d) && b.equals(c))
+                var minB = Math.min(c, d);
+                var maxB = Math.max(c, d);
+
+                if (minA == minB && maxA == maxB)
                     return new SharedEdge(i, j, a, b);
             }
         }
@@ -383,95 +416,147 @@ public final class PolyMeshBuilder {
         return merged;
     }
 
-    private static boolean isValidMerge(ArrayList<Integer> merged, ArrayList<PolyMeshVertex> vertices, int secondCornerIndex) {
-        var firstPrevious = vertices.get(
-            merged.get(merged.size() - 1)
+    private static boolean isValidMerge(ArrayList<Integer> polygonA, ArrayList<Integer> polygonB, int edgeA, int edgeB, ArrayList<PolyMeshVertex> vertices) {
+        var aSize = polygonA.size();
+        var bSize = polygonB.size();
+
+        var aPrevious = vertices.get(
+            polygonA.get((edgeA + aSize - 1) % aSize)
         );
 
-        var firstCurrent = vertices.get(merged.get(0));
+        var aCurrent = vertices.get(
+            polygonA.get(edgeA)
+        );
 
-        var firstNext = vertices.get(merged.get(1));
+        var bNext = vertices.get(
+            polygonB.get((edgeB + 2) % bSize)
+        );
 
         if (!Geometry.left(
-            new Vector2i(firstPrevious.x(), firstPrevious.z()),
-            new Vector2i(firstCurrent.x(), firstCurrent.z()),
-            new Vector2i(firstNext.x(), firstNext.z())
+            new Vector2i(aPrevious.x(), aPrevious.z()),
+            new Vector2i(aCurrent.x(), aCurrent.z()),
+            new Vector2i(bNext.x(), bNext.z())
         ))
             return false;
 
-        var secondPrevious = vertices.get(
-            merged.get(secondCornerIndex - 1)
+        var bPrevious = vertices.get(
+            polygonB.get((edgeB + bSize - 1) % bSize)
         );
 
-        var secondCurrent = vertices.get(
-            merged.get(secondCornerIndex)
+        var bCurrent = vertices.get(
+            polygonB.get(edgeB)
         );
 
-        var secondNext = vertices.get(
-            merged.get(secondCornerIndex + 1)
+        var aNext = vertices.get(
+            polygonA.get((edgeA + 2) % aSize)
         );
 
         return Geometry.left(
-            new Vector2i(secondPrevious.x(), secondPrevious.z()),
-            new Vector2i(secondCurrent.x(), secondCurrent.z()),
-            new Vector2i(secondNext.x(), secondNext.z())
+            new Vector2i(bPrevious.x(), bPrevious.z()),
+            new Vector2i(bCurrent.x(), bCurrent.z()),
+            new Vector2i(aNext.x(), aNext.z())
         );
     }
-
+    
     private static void buildAdjacency(ArrayList<PolyMeshPolygon> polygons) {
-        var edges = new HashMap<EdgeKey, EdgeReference>();
+        var vertexCount = 0;
+
+        for (var polygon : polygons)
+            for (var vertexIndex : polygon.getVertexIndices())
+                vertexCount = Math.max(vertexCount, vertexIndex + 1);
+
+        var edgesByStart = new ArrayList<ArrayList<EdgeReference>>(vertexCount);
+
+        for (var i = 0; i < vertexCount; i++)
+            edgesByStart.add(new ArrayList<>());
+
+        var edges = new ArrayList<EdgeReference>();
 
         for (var polygonIndex = 0; polygonIndex < polygons.size(); polygonIndex++) {
-            var polygon = polygons.get(polygonIndex);
-            var vertexIndices = polygon.getVertexIndices();
+            var vertexIndices = polygons.get(polygonIndex).getVertexIndices();
 
             for (var edgeIndex = 0; edgeIndex < vertexIndices.size(); edgeIndex++) {
                 var start = vertexIndices.get(edgeIndex);
-                var end = vertexIndices.get(
-                    (edgeIndex + 1) % vertexIndices.size()
-                );
+                var end = vertexIndices.get((edgeIndex + 1) % vertexIndices.size());
 
-                var key = new EdgeKey(
-                    Math.min(start, end),
-                    Math.max(start, end)
-                );
-
-                var previous = edges.get(key);
-
-                if (previous == null) {
-                    edges.put(key, new EdgeReference(
-                        polygonIndex,
-                        edgeIndex,
-                        start,
-                        end
-                    ));
-
-                    continue;
-                }
-
-                if (previous.start != end || previous.end != start)
+                if (start >= end)
                     continue;
 
-                polygons.get(previous.polygonIndex).setNeighborIndex(
-                    previous.edgeIndex,
-                    polygonIndex
+                var edge = new EdgeReference(
+                    start,
+                    end,
+                    polygonIndex,
+                    edgeIndex
                 );
 
-                polygon.setNeighborIndex(
-                    edgeIndex,
-                    previous.polygonIndex
-                );
-
-                edges.remove(key);
+                edgesByStart.get(start).add(0, edge);
+                edges.add(edge);
             }
         }
-    }
 
+        for (var polygonIndex = 0; polygonIndex < polygons.size(); polygonIndex++) {
+            var vertexIndices = polygons.get(polygonIndex).getVertexIndices();
+
+            for (var edgeIndex = 0; edgeIndex < vertexIndices.size(); edgeIndex++) {
+                var start = vertexIndices.get(edgeIndex);
+                var end = vertexIndices.get((edgeIndex + 1) % vertexIndices.size());
+
+                if (start <= end)
+                    continue;
+
+                var candidates = edgesByStart.get(end);
+
+                for (var candidate : candidates) {
+                    if (candidate.end != start || !candidate.isUnpaired())
+                        continue;
+
+                    candidate.neighborPolygonIndex = polygonIndex;
+                    candidate.neighborEdgeIndex = edgeIndex;
+                    break;
+                }
+            }
+        }
+
+        for (var edge : edges) {
+            if (edge.isUnpaired())
+                continue;
+
+            polygons.get(edge.polygonIndex).setNeighborIndex(
+                edge.edgeIndex,
+                edge.neighborPolygonIndex
+            );
+
+            polygons.get(edge.neighborPolygonIndex).setNeighborIndex(
+                edge.neighborEdgeIndex,
+                edge.polygonIndex
+            );
+        }
+    }
+    
     private record Triangle(int a, int b, int c) {}
 
     private record SharedEdge(int edgeA, int edgeB, int start, int end) {}
 
-    private record EdgeKey(int min, int max) {}
+    private static final class EdgeReference {
+        private final int start;
+        private final int end;
+        private final int polygonIndex;
+        private final int edgeIndex;
 
-    private record EdgeReference(int polygonIndex, int edgeIndex, int start, int end) {}
+        private int neighborPolygonIndex;
+        private int neighborEdgeIndex;
+
+        private EdgeReference(int start, int end, int polygonIndex, int edgeIndex) {
+            this.start = start;
+            this.end = end;
+            this.polygonIndex = polygonIndex;
+            this.edgeIndex = edgeIndex;
+            this.neighborPolygonIndex = polygonIndex;
+            this.neighborEdgeIndex = 0;
+        }
+
+        private boolean isUnpaired() {
+            return polygonIndex == neighborPolygonIndex;
+        }
+    }
 }
