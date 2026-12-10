@@ -483,7 +483,6 @@ public final class PolyMeshBuilder {
                     continue;
 
                 var edge = new EdgeReference(
-                    start,
                     end,
                     polygonIndex,
                     edgeIndex
@@ -538,7 +537,6 @@ public final class PolyMeshBuilder {
     private record SharedEdge(int edgeA, int edgeB, int start, int end) {}
 
     private static final class EdgeReference {
-        private final int start;
         private final int end;
         private final int polygonIndex;
         private final int edgeIndex;
@@ -546,8 +544,7 @@ public final class PolyMeshBuilder {
         private int neighborPolygonIndex;
         private int neighborEdgeIndex;
 
-        private EdgeReference(int start, int end, int polygonIndex, int edgeIndex) {
-            this.start = start;
+        private EdgeReference(int end, int polygonIndex, int edgeIndex) {
             this.end = end;
             this.polygonIndex = polygonIndex;
             this.edgeIndex = edgeIndex;
