@@ -4,6 +4,12 @@ package com.mantodea.minecrpg.navigation.core.detail;
 import java.util.ArrayList;
 import java.util.concurrent.atomic.AtomicReference;
 
+import com.mantodea.minecrpg.navigation.core.compact.CompactDirection;
+import com.mantodea.minecrpg.navigation.core.compact.CompactHeightfield;
+import com.mantodea.minecrpg.navigation.core.polymesh.PolyMesh;
+import com.mantodea.minecrpg.navigation.core.polymesh.PolyMeshPolygon;
+import com.mantodea.minecrpg.navigation.core.region.RegionSet;
+
 public final class DetailMeshBuilder {
     private static final int MAX_VERTS = 127;
 
@@ -585,5 +591,774 @@ public final class DetailMeshBuilder {
                 --i;
             }
         }
+    }
+
+    private static int prev(int index, int count) {
+        return index == 0 ? count - 1 : index - 1;
+    }
+
+    private static int next(int index, int count) {
+        return index + 1 == count ? 0 : index + 1;
+    }
+
+    private static float polyMinExtent(float[] vertices, int vertexCount) {
+        var minDistance = Float.MAX_VALUE;
+
+        for (var i = 0; i < vertexCount; i++) {
+            var next = (i + 1) % vertexCount;
+            var p1 = i * 3;
+            var p2 = next * 3;
+            var maxEdgeDistance = 0f;
+
+            for (var j = 0; j < vertexCount; j++) {
+                if (j == i || j == next)
+                    continue;
+
+                var distance = distancePtSeg2d(
+                    vertices, j * 3, vertices, p1, p2
+                );
+
+                maxEdgeDistance = Math.max(maxEdgeDistance, distance);
+            }
+
+            minDistance = Math.min(minDistance, maxEdgeDistance);
+        }
+
+        return (float) Math.sqrt(minDistance);
+    }
+
+    private static void triangulateHull(
+        int vertexCount,
+        float[] vertices,
+        int hullCount,
+        int[] hull,
+        int inputVertexCount,
+        ArrayList<Integer> triangles
+    ) {
+        var start = 0;
+        var left = 1;
+        var right = hullCount - 1;
+
+        var minDistance = Float.MAX_VALUE;
+
+        for (var i = 0; i < hullCount; i++) {
+            if (hull[i] >= inputVertexCount)
+                continue;
+
+            var previous = prev(i, hullCount);
+            var next = next(i, hullCount);
+
+            var previousVertex = hull[previous] * 3;
+            var currentVertex = hull[i] * 3;
+            var nextVertex = hull[next] * 3;
+
+            var distance =
+                vdist2(vertices, previousVertex, currentVertex)
+                + vdist2(vertices, currentVertex, nextVertex)
+                + vdist2(vertices, nextVertex, previousVertex);
+
+            if (distance < minDistance) {
+                start = i;
+                left = next;
+                right = previous;
+                minDistance = distance;
+            }
+        }
+
+        triangles.add(hull[start]);
+        triangles.add(hull[left]);
+        triangles.add(hull[right]);
+        triangles.add(0);
+
+        while (next(left, hullCount) != right) {
+            var nextLeft = next(left, hullCount);
+            var previousRight = prev(right, hullCount);
+
+            var currentLeftVertex = hull[left] * 3;
+            var nextLeftVertex = hull[nextLeft] * 3;
+            var currentRightVertex = hull[right] * 3;
+            var previousRightVertex = hull[previousRight] * 3;
+
+            var leftDistance =
+                vdist2(vertices, currentLeftVertex, nextLeftVertex)
+                + vdist2(vertices, nextLeftVertex, currentRightVertex);
+
+            var rightDistance =
+                vdist2(vertices, currentRightVertex, previousRightVertex)
+                + vdist2(vertices, currentLeftVertex, previousRightVertex);
+
+            if (leftDistance < rightDistance) {
+                triangles.add(hull[left]);
+                triangles.add(hull[nextLeft]);
+                triangles.add(hull[right]);
+                triangles.add(0);
+
+                left = nextLeft;
+            }
+            else {
+                triangles.add(hull[left]);
+                triangles.add(hull[previousRight]);
+                triangles.add(hull[right]);
+                triangles.add(0);
+
+                right = previousRight;
+            }
+        }
+    }
+
+    private static int getHeight(
+        float fx,
+        float fy,
+        float fz,
+        float cellSize,
+        float inverseCellSize,
+        float cellHeight,
+        int radius,
+        HeightPatch patch
+    ) {
+        var ix = (int) Math.floor(fx * inverseCellSize + 0.01f);
+        var iz = (int) Math.floor(fz * inverseCellSize + 0.01f);
+
+        ix = Math.max(0, Math.min(ix - patch.minX, patch.width - 1));
+        iz = Math.max(0, Math.min(iz - patch.minZ, patch.depth - 1));
+
+        var height = patch.data[ix + iz * patch.width];
+
+        if (height == UNSET_HEIGHT) {
+            var x = 1;
+            var z = 0;
+            var dx = 1;
+            var dz = 0;
+
+            var maxSize = radius * 2 + 1;
+            var maxIterations = maxSize * maxSize - 1;
+
+            var nextRingIterationStart = 8;
+            var nextRingIterations = 16;
+
+            var minDistance = Float.MAX_VALUE;
+
+            for (var i = 0; i < maxIterations; ++i) {
+                var nx = ix + x;
+                var nz = iz + z;
+
+                if (nx >= 0 && nz >= 0 && nx < patch.width && nz < patch.depth) {
+                    var neighborHeight = patch.data[nx + nz * patch.width];
+
+                    if (neighborHeight != UNSET_HEIGHT) {
+                        var distance = Math.abs(neighborHeight * cellHeight - fy);
+
+                        if (distance < minDistance) {
+                            height = neighborHeight;
+                            minDistance = distance;
+                        }
+                    }
+                }
+
+                if (i + 1 == nextRingIterationStart) {
+                    if (height != UNSET_HEIGHT)
+                        break;
+
+                    nextRingIterationStart += nextRingIterations;
+                    nextRingIterations += 8;
+                }
+
+                if (x == z || (x < 0 && x == -z) || (x > 0 && x == 1 - z)) {
+                    var temp = dx;
+                    dx = -dz;
+                    dz = temp;
+                }
+
+                x += dx;
+                z += dz;
+            }
+        }
+
+        return height;
+    }
+
+    private static int buildPolyDetail(
+        float[] input,
+        int inputVertexCount,
+        float sampleDist,
+        float sampleMaxError,
+        int heightSearchRadius,
+        CompactHeightfield compactHeightfield,
+        HeightPatch heightPatch,
+        float[] vertices,
+        ArrayList<Integer> triangles
+    ) {
+        var samples = new ArrayList<Integer>(512);
+
+        var vertexCount = inputVertexCount;
+        var edge = new float[(MAX_VERTS_PER_EDGE + 1) * 3];
+        var hull = new int[MAX_VERTS];
+        var hullCount = 0;
+
+        for (var i = 0; i < inputVertexCount; ++i)
+            copy(vertices, i * 3, input, i * 3);
+
+        triangles.clear();
+
+        var cellSize = (float) compactHeightfield.getCellSize();
+        var inverseCellSize = 1.0f / cellSize;
+        var cellHeight = (float) compactHeightfield.getCellHeight();
+
+        var minExtent = polyMinExtent(vertices, vertexCount);
+
+        if (sampleDist > 0) {
+            for (int i = 0, j = inputVertexCount - 1; i < inputVertexCount; j = i++) {
+                var vj = j * 3;
+                var vi = i * 3;
+                var swapped = false;
+
+                if (Math.abs(input[vj] - input[vi]) < 1e-6f) {
+                    if (input[vj + 2] > input[vi + 2]) {
+                        var temp = vi;
+                        vi = vj;
+                        vj = temp;
+                        swapped = true;
+                    }
+                }
+                else if (input[vj] > input[vi]) {
+                    var temp = vi;
+                    vi = vj;
+                    vj = temp;
+                    swapped = true;
+                }
+
+                var dx = input[vi] - input[vj];
+                var dy = input[vi + 1] - input[vj + 1];
+                var dz = input[vi + 2] - input[vj + 2];
+                var distance = (float) Math.sqrt(dx * dx + dz * dz);
+
+                var sampleCount = 1 + (int) Math.floor(distance / sampleDist);
+
+                if (sampleCount >= MAX_VERTS_PER_EDGE)
+                    sampleCount = MAX_VERTS_PER_EDGE - 1;
+
+                if (vertexCount + sampleCount >= MAX_VERTS)
+                    sampleCount = MAX_VERTS - 1 - vertexCount;
+
+                for (var k = 0; k <= sampleCount; ++k) {
+                    var u = (float) k / sampleCount;
+                    var position = k * 3;
+
+                    edge[position] = input[vj] + dx * u;
+                    edge[position + 1] = input[vj + 1] + dy * u;
+                    edge[position + 2] = input[vj + 2] + dz * u;
+
+                    edge[position + 1] = getHeight(
+                        edge[position],
+                        edge[position + 1],
+                        edge[position + 2],
+                        cellSize,
+                        inverseCellSize,
+                        cellHeight,
+                        heightSearchRadius,
+                        heightPatch
+                    ) * cellHeight;
+                }
+
+                var indices = new int[MAX_VERTS_PER_EDGE];
+                indices[0] = 0;
+                indices[1] = sampleCount;
+
+                var indexCount = 2;
+
+                for (var k = 0; k < indexCount - 1;) {
+                    var a = indices[k];
+                    var b = indices[k + 1];
+                    var va = a * 3;
+                    var vb = b * 3;
+
+                    var maxDeviation = 0f;
+                    var maxIndex = -1;
+
+                    for (var m = a + 1; m < b; ++m) {
+                        var deviation = distancePtSeg(edge, m * 3, va, vb);
+
+                        if (deviation > maxDeviation) {
+                            maxDeviation = deviation;
+                            maxIndex = m;
+                        }
+                    }
+
+                    if (maxIndex != -1 && maxDeviation > sampleMaxError * sampleMaxError) {
+                        for (var m = indexCount; m > k; --m)
+                            indices[m] = indices[m - 1];
+
+                        indices[k + 1] = maxIndex;
+                        indexCount++;
+                    }
+                    else
+                        ++k;
+                }
+
+                hull[hullCount++] = j;
+
+                if (swapped) {
+                    for (var k = indexCount - 2; k > 0; --k) {
+                        copy(vertices, vertexCount * 3, edge, indices[k] * 3);
+                        hull[hullCount++] = vertexCount;
+                        vertexCount++;
+                    }
+                }
+                else {
+                    for (var k = 1; k < indexCount - 1; ++k) {
+                        copy(vertices, vertexCount * 3, edge, indices[k] * 3);
+                        hull[hullCount++] = vertexCount;
+                        vertexCount++;
+                    }
+                }
+            }
+        }
+
+        if (minExtent < sampleDist * 2) {
+            triangulateHull(vertexCount, vertices, hullCount, hull, inputVertexCount, triangles);
+            return vertexCount;
+        }
+
+        triangulateHull(vertexCount, vertices, hullCount, hull, inputVertexCount, triangles);
+
+        if (triangles.isEmpty())
+            throw new RuntimeException(
+                "buildPolyDetail: Could not triangulate polygon (" + vertexCount + ") verts)."
+            );
+
+        if (sampleDist > 0) {
+            var minBounds = new float[3];
+            var maxBounds = new float[3];
+
+            copy(minBounds, input, 0);
+            copy(maxBounds, input, 0);
+
+            for (var i = 1; i < inputVertexCount; ++i) {
+                var offset = i * 3;
+
+                minBounds[0] = Math.min(minBounds[0], input[offset]);
+                minBounds[1] = Math.min(minBounds[1], input[offset + 1]);
+                minBounds[2] = Math.min(minBounds[2], input[offset + 2]);
+
+                maxBounds[0] = Math.max(maxBounds[0], input[offset]);
+                maxBounds[1] = Math.max(maxBounds[1], input[offset + 1]);
+                maxBounds[2] = Math.max(maxBounds[2], input[offset + 2]);
+            }
+
+            var x0 = (int) Math.floor(minBounds[0] / sampleDist);
+            var x1 = (int) Math.ceil(maxBounds[0] / sampleDist);
+            var z0 = (int) Math.floor(minBounds[2] / sampleDist);
+            var z1 = (int) Math.ceil(maxBounds[2] / sampleDist);
+
+            samples.clear();
+
+            for (var z = z0; z < z1; ++z) {
+                for (var x = x0; x < x1; ++x) {
+                    var point = new float[3];
+
+                    point[0] = x * sampleDist;
+                    point[1] = (maxBounds[1] + minBounds[1]) * 0.5f;
+                    point[2] = z * sampleDist;
+
+                    if (distToPoly(inputVertexCount, input, point) > -sampleDist / 2)
+                        continue;
+
+                    samples.add(x);
+                    samples.add(getHeight(
+                        point[0],
+                        point[1],
+                        point[2],
+                        cellSize,
+                        inverseCellSize,
+                        cellHeight,
+                        heightSearchRadius,
+                        heightPatch
+                    ));
+                    samples.add(z);
+                    samples.add(0);
+                }
+            }
+
+            var sampleCount = samples.size() / 4;
+
+            for (var iteration = 0; iteration < sampleCount; ++iteration) {
+                if (vertexCount >= MAX_VERTS)
+                    break;
+
+                var bestPoint = new float[3];
+                var bestDistance = 0f;
+                var bestIndex = -1;
+
+                for (var i = 0; i < sampleCount; ++i) {
+                    var sample = i * 4;
+
+                    if (samples.get(sample + 3) != 0)
+                        continue;
+
+                    var point = new float[3];
+
+                    point[0] = samples.get(sample) * sampleDist + getJitterX(i) * cellSize * 0.1f;
+                    point[1] = samples.get(sample + 1) * cellHeight;
+                    point[2] = samples.get(sample + 2) * sampleDist + getJitterY(i) * cellSize * 0.1f;
+
+                    var distance = distToTriMesh(
+                        point,
+                        vertices,
+                        triangles,
+                        triangles.size() / 4
+                    );
+
+                    if (distance < 0)
+                        continue;
+
+                    if (distance > bestDistance) {
+                        bestDistance = distance;
+                        bestIndex = i;
+                        bestPoint = point;
+                    }
+                }
+
+                if (bestDistance <= sampleMaxError || bestIndex == -1)
+                    break;
+
+                samples.set(bestIndex * 4 + 3, 1);
+
+                copy(vertices, vertexCount * 3, bestPoint, 0);
+                vertexCount++;
+
+                delaunayHull(vertexCount, vertices, hullCount, hull, triangles);
+            }
+        }
+
+        var triangleCount = triangles.size() / 4;
+
+        if (triangleCount > MAX_TRIS) {
+            var truncated = new ArrayList<Integer>(triangles.subList(0, MAX_TRIS * 4));
+            triangles.clear();
+            triangles.addAll(truncated);
+
+            throw new RuntimeException(
+                "rcBuildPolyMeshDetail: Shrinking triangle count from "
+                    + triangleCount + " to max " + MAX_TRIS
+            );
+        }
+
+        return vertexCount;
+    }
+
+    private static CompactDirection getDirection(int direction) {
+        return switch (direction) {
+            case 0 -> CompactDirection.WEST;
+            case 1 -> CompactDirection.NORTH;
+            case 2 -> CompactDirection.EAST;
+            case 3 -> CompactDirection.SOUTH;
+            default -> throw new IllegalArgumentException("Invalid direction");
+        };
+    }
+
+    private static int getDirectionForOffset(int x, int z) {
+        if (x < 0)
+            return 0;
+        if (z > 0)
+            return 1;
+        if (x > 0)
+            return 2;
+        return 3;
+    }
+
+    private static void seedArrayWithPolyCenter(
+        CompactHeightfield compactHeightfield,
+        PolyMesh mesh,
+        PolyMeshPolygon polygon,
+        HeightPatch patch,
+        ArrayList<Integer> queue
+    ) {
+        int[] offset = {
+            0,  0,
+            -1, -1,
+            0, -1,
+            1, -1,
+            1,  0,
+            1,  1,
+            0,  1,
+            -1,  1,
+            -1,  0
+        };
+
+        var startCellX = 0;
+        var startCellZ = 0;
+        var startSpanIndex = -1;
+        var minDistance = UNSET_HEIGHT;
+
+        var polygonVertices = polygon.getVertexIndices();
+
+        for (var vertexIndex : polygonVertices) {
+            if (minDistance <= 0)
+                break;
+
+            var vertex = mesh.getVertex(vertexIndex);
+
+            for (var k = 0; k < 9 && minDistance > 0; ++k) {
+                var x = vertex.x() + offset[k * 2];
+                var z = vertex.z() + offset[k * 2 + 1];
+                var y = vertex.y();
+
+                if (x < patch.minX || x >= patch.minX + patch.width
+                    || z < patch.minZ || z >= patch.minZ + patch.depth)
+                    continue;
+
+                var cell = compactHeightfield.getCell(x, z);
+
+                if (cell == null)
+                    continue;
+
+                var spans = compactHeightfield.getSpans(x, z);
+
+                for (var i = 0; i < spans.size() && minDistance > 0; ++i) {
+                    var spanIndex = cell.getIndex() + i;
+                    var span = spans.get(i);
+                    var distance = Math.abs(y - span.getY());
+
+                    if (distance < minDistance) {
+                        startCellX = x;
+                        startCellZ = z;
+                        startSpanIndex = spanIndex;
+                        minDistance = distance;
+                    }
+                }
+            }
+        }
+
+        var centerX = 0;
+        var centerZ = 0;
+
+        for (var vertexIndex : polygonVertices) {
+            var vertex = mesh.getVertex(vertexIndex);
+            centerX += vertex.x();
+            centerZ += vertex.z();
+        }
+
+        centerX /= polygonVertices.size();
+        centerZ /= polygonVertices.size();
+
+        queue.clear();
+        queue.add(startCellX);
+        queue.add(startCellZ);
+        queue.add(startSpanIndex);
+
+        var visited = new boolean[patch.width * patch.depth];
+
+        var directions = new int[] {0, 1, 2, 3};
+
+        var cellX = -1;
+        var cellZ = -1;
+        var spanIndex = -1;
+
+        while (true) {
+            if (queue.size() < 3)
+                break;
+
+            spanIndex = queue.remove(queue.size() - 1);
+            cellZ = queue.remove(queue.size() - 1);
+            cellX = queue.remove(queue.size() - 1);
+
+            if (cellX == centerX && cellZ == centerZ)
+                break;
+
+            int directDirection;
+
+            if (cellX == centerX)
+                directDirection = getDirectionForOffset(
+                    0,
+                    centerZ > cellZ ? 1 : -1
+                );
+            else
+                directDirection = getDirectionForOffset(
+                    centerX > cellX ? 1 : -1,
+                    0
+                );
+
+            var temp = directions[3];
+            directions[3] = directions[directDirection];
+            directions[directDirection] = temp;
+
+            var span = compactHeightfield.getSpan(spanIndex);
+
+            for (var i = 0; i < 4; ++i) {
+                var direction = getDirection(directions[i]);
+                var neighborIndex = span.getConnection(direction);
+
+                if (neighborIndex < 0)
+                    continue;
+
+                var neighborX = cellX + direction.getOffsetX();
+                var neighborZ = cellZ + direction.getOffsetZ();
+
+                var patchX = neighborX - patch.minX;
+                var patchZ = neighborZ - patch.minZ;
+
+                if (patchX < 0 || patchX >= patch.width
+                    || patchZ < 0 || patchZ >= patch.depth)
+                    continue;
+
+                var patchIndex = patchX + patchZ * patch.width;
+
+                if (visited[patchIndex])
+                    continue;
+
+                visited[patchIndex] = true;
+
+                queue.add(neighborX);
+                queue.add(neighborZ);
+                queue.add(neighborIndex);
+            }
+
+            temp = directions[3];
+            directions[3] = directions[directDirection];
+            directions[directDirection] = temp;
+        }
+
+        queue.clear();
+
+        queue.add(cellX);
+        queue.add(cellZ);
+        queue.add(spanIndex);
+
+        java.util.Arrays.fill(patch.data, UNSET_HEIGHT);
+
+        if (spanIndex >= 0)
+            patch.data[
+                cellX - patch.minX
+                + (cellZ - patch.minZ) * patch.width
+            ] = compactHeightfield.getSpan(spanIndex).getY();
+    }
+
+    private static void push3(
+        ArrayList<Integer> queue,
+        int x,
+        int z,
+        int spanIndex
+    ) {
+        queue.add(x);
+        queue.add(z);
+        queue.add(spanIndex);
+    }
+
+    private static void getHeightData(
+        CompactHeightfield compactHeightfield,
+        RegionSet regionSet,
+        PolyMesh mesh,
+        PolyMeshPolygon polygon,
+        HeightPatch patch
+    ) {
+        var queue = new ArrayList<Integer>(512);
+
+        java.util.Arrays.fill(patch.data, UNSET_HEIGHT);
+
+        var empty = true;
+        var regionId = polygon.getRegionId();
+
+        for (var z = 0; z < patch.depth; ++z) {
+            var cellZ = patch.minZ + z;
+
+            for (var x = 0; x < patch.width; ++x) {
+                var cellX = patch.minX + x;
+                var cell = compactHeightfield.getCell(cellX, cellZ);
+
+                if (cell == null)
+                    continue;
+
+                for (var i = 0; i < cell.getCount(); ++i) {
+                    var spanIndex = cell.getIndex() + i;
+
+                    if (regionSet.getRegionId(spanIndex) != regionId)
+                        continue;
+
+                    var span = compactHeightfield.getSpan(spanIndex);
+
+                    patch.data[x + z * patch.width] = span.getY();
+                    empty = false;
+
+                    var border = false;
+
+                    for (var directionIndex = 0; directionIndex < 4; ++directionIndex) {
+                        var direction = getDirection(directionIndex);
+                        var neighborIndex = span.getConnection(direction);
+
+                        if (neighborIndex < 0)
+                            continue;
+
+                        var neighborRegionId = regionSet.getRegionId(neighborIndex);
+
+                        if (neighborRegionId != regionId) {
+                            border = true;
+                            break;
+                        }
+                    }
+
+                    if (border)
+                        push3(queue, cellX, cellZ, spanIndex);
+
+                    break;
+                }
+            }
+        }
+
+        if (empty)
+            seedArrayWithPolyCenter(
+                compactHeightfield,
+                mesh,
+                polygon,
+                patch,
+                queue
+            );
+
+        var head = 0;
+
+        while (head * 3 < queue.size()) {
+            var cellX = queue.get(head * 3);
+            var cellZ = queue.get(head * 3 + 1);
+            var spanIndex = queue.get(head * 3 + 2);
+            head++;
+
+            var span = compactHeightfield.getSpan(spanIndex);
+
+            for (var directionIndex = 0; directionIndex < 4; ++directionIndex) {
+                var direction = getDirection(directionIndex);
+                var neighborIndex = span.getConnection(direction);
+
+                if (neighborIndex < 0)
+                    continue;
+
+                var neighborX = cellX + direction.getOffsetX();
+                var neighborZ = cellZ + direction.getOffsetZ();
+
+                var patchX = neighborX - patch.minX;
+                var patchZ = neighborZ - patch.minZ;
+
+                if (patchX < 0 || patchX >= patch.width
+                    || patchZ < 0 || patchZ >= patch.depth)
+                    continue;
+
+                var patchIndex = patchX + patchZ * patch.width;
+
+                if (patch.data[patchIndex] != UNSET_HEIGHT)
+                    continue;
+
+                var neighborSpan = compactHeightfield.getSpan(neighborIndex);
+
+                patch.data[patchIndex] = neighborSpan.getY();
+
+                push3(queue, neighborX, neighborZ, neighborIndex);
+            }
+        }
+    }
+
+    private static final class HeightPatch {
+        private int minX;
+        private int minZ;
+        private int width;
+        private int depth;
+        private int[] data;
     }
 }
